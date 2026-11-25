@@ -501,7 +501,7 @@
           const scoreVal = item.scores?.[String(cfgItem.item_id)] ?? item.scores?.[cfgItem.item_id] ?? "";
           cells.push(`
             <td class="col-number">
-              <input type="number" min="0" max="${cfgItem.weight ?? 0}" step="0.01" data-score-item="${cfgItem.item_id}" value="${scoreVal}" />
+              <input type="number" min="0" max="20" step="0.01" data-score-item="${cfgItem.item_id}" data-max-mark="${cfgItem.weight ?? 0}" value="${scoreVal}" />
             </td>
           `);
         });
@@ -511,6 +511,22 @@
 
         row.innerHTML = cells.join("");
         gradesBody.appendChild(row);
+        
+        // Add blur event listener for auto-conversion AFTER row is appended
+        row.querySelectorAll('input[data-score-item][data-max-mark]').forEach(input => {
+          input.addEventListener('blur', function() {
+            const rawValue = parseFloat(this.value);
+            if (isNaN(rawValue) || this.value === '') return;
+            
+            const maxMark = parseFloat(this.dataset.maxMark || 0);
+            // Convert: (raw / 20) * maxMark
+            const convertedValue = (rawValue / 20) * maxMark;
+            
+            // Update the value with converted score
+            this.value = convertedValue.toFixed(2);
+            this.max = maxMark; // Update max to the actual max mark
+          });
+        });
       });
     }
 

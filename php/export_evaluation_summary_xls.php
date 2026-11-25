@@ -160,7 +160,7 @@ try {
         ];
     }
 
-    $header = ['Student Code', 'Student', 'Final'];
+    $header = ['Student Code', 'Prénom', 'Nom', 'Final'];
     $totalCols = count($header);
     $yearSem = 'Year ' . (string)$course['year_level'] . ((int)$course['semester'] > 0 ? (' / Sem ' . (string)$course['semester']) : '');
     // semester is already included in $yearSem from the course row; no raw term ID label needed.
@@ -211,7 +211,7 @@ try {
     $rowHeights[] = 24;
     $styleMap[] = array_fill(0, count($header), $xlsx->styleHeaderSmall());
 
-    $colWidths = [16, 40, 12];
+    $colWidths = [16, 20, 30, 12];
 
     foreach ($students as $s) {
         $sid = (int)$s['student_id'];
@@ -227,9 +227,16 @@ try {
             $finalScore = dmportal_eval_compute_final($itemsOut, $scores, $attendanceScore);
         }
 
+        // Split full_name into prénom (first word) and nom (rest)
+        $fullName = (string)$s['full_name'];
+        $nameParts = explode(' ', trim($fullName), 2);
+        $prenom = $nameParts[0] ?? '';
+        $nom = $nameParts[1] ?? '';
+
         $row = [
             (string)($s['student_code'] ?? $sid),
-            (string)$s['full_name'],
+            $prenom,
+            $nom,
             $finalScore !== null ? number_format($finalScore, 2) : '',
         ];
 
@@ -237,6 +244,7 @@ try {
         $rowHeights[] = 20;
         $rowStyle = array_fill(0, count($row), $xlsx->styleCellSmallBold());
         $rowStyle[1] = $xlsx->styleCellSmallBoldLeft();
+        $rowStyle[2] = $xlsx->styleCellSmallBoldLeft();
         $styleMap[] = $rowStyle;
     }
 

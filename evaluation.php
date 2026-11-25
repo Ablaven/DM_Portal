@@ -26,7 +26,7 @@ $canConfigure = in_array($role, ['admin', 'management', 'teacher'], true);
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Evaluation</title>
-  <link rel="stylesheet" href="css/style.css?v=20260919e" />
+  <link rel="stylesheet" href="css/style.css?v=20261119f" />
 </head>
 <body class="students-view eval-page">
   <?php render_portal_navbar('evaluation.php'); ?>
@@ -222,7 +222,7 @@ $canConfigure = in_array($role, ['admin', 'management', 'teacher'], true);
 
   <script src="js/core.js?v=20260919b"></script>
   <script src="js/navbar.js?v=20260919b"></script>
-  <script src="js/evaluation.js?v=20260919y"></script>
+  <script src="js/evaluation.js?v=20261119f"></script>
   <script>
     window.dmportal?.initNavbar?.({});
     window.dmportal?.initEvaluationPage?.({

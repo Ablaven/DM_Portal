@@ -100,8 +100,8 @@ try {
         bad_request('No students found for the selected filters.');
     }
 
-    $headerCodes = ['Student Code', 'Student'];
-    $headerNames = ['', ''];
+    $headerCodes = ['Student Code', 'Prénom', 'Nom'];
+    $headerNames = ['', '', ''];
     foreach ($courses as $course) {
         $type = trim((string)($course['course_type'] ?? ''));
         $code = trim((string)($course['subject_code'] ?? ''));
@@ -144,13 +144,14 @@ try {
 
     $colWidths = array_fill(0, $totalCols, 14);
     $colWidths[0] = 16;
-    $colWidths[1] = 40;
+    $colWidths[1] = 20;
+    $colWidths[2] = 30;
 
     foreach ($courses as $index => $course) {
         $nameLen = mb_strlen((string)($course['course_name'] ?? ''));
         $codeLen = mb_strlen((string)($course['subject_code'] ?? ''));
         $maxLen = max($nameLen, $codeLen);
-        $colWidths[2 + $index] = $maxLen >= 18 ? 20 : 14;
+        $colWidths[3 + $index] = $maxLen >= 18 ? 20 : 14;
     }
 
     $courseIds = array_keys($courseIdMap);
@@ -186,9 +187,16 @@ try {
 
     foreach ($students as $student) {
         $sid = (int)$student['student_id'];
+        // Split full_name into prénom (first word) and nom (rest)
+        $fullName = (string)$student['full_name'];
+        $nameParts = explode(' ', trim($fullName), 2);
+        $prenom = $nameParts[0] ?? '';
+        $nom = $nameParts[1] ?? '';
+
         $row = [
             (string)($student['student_code'] ?? $sid),
-            (string)$student['full_name'],
+            $prenom,
+            $nom,
         ];
 
         foreach ($courses as $course) {
@@ -201,6 +209,7 @@ try {
         $rowHeights[] = 20;
         $rowStyle = array_fill(0, $totalCols, $xlsx->styleCellSmallBold());
         $rowStyle[1] = $xlsx->styleCellSmallBoldLeft();
+        $rowStyle[2] = $xlsx->styleCellSmallBoldLeft();
         $styleMap[] = $rowStyle;
     }
 

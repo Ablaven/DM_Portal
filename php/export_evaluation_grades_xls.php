@@ -166,7 +166,7 @@ try {
         static fn(array $item): bool => (string)($item['category'] ?? '') !== 'attendance'
     ));
 
-    $header = ['Student ID', 'Student'];
+    $header = ['Student ID', 'Prénom', 'Nom'];
     foreach ($displayItems as $item) {
         $label = trim((string)$item['label']);
         $header[] = $label !== '' ? $label : 'Item';
@@ -226,10 +226,11 @@ try {
 
     $colWidths = array_fill(0, count($header), 12);
     $colWidths[0] = 16;
-    $colWidths[1] = 40;
+    $colWidths[1] = 20;
+    $colWidths[2] = 30;
 
     $scoreColCount = count($displayItems);
-    $scoreStartIndex = 2;
+    $scoreStartIndex = 3;
     for ($i = 0; $i < $scoreColCount; $i++) {
         $labelLen = mb_strlen((string)($displayItems[$i]['label'] ?? ''));
         $colWidths[$scoreStartIndex + $i] = $labelLen >= 14 ? 16 : 12;
@@ -254,9 +255,16 @@ try {
             $finalScore = dmportal_eval_compute_final($itemsOut, $scores, $attendanceScore);
         }
 
+        // Split full_name into prénom (first word) and nom (rest)
+        $fullName = (string)$s['full_name'];
+        $nameParts = explode(' ', trim($fullName), 2);
+        $prenom = $nameParts[0] ?? '';
+        $nom = $nameParts[1] ?? '';
+
         $row = [
             (string)($s['student_code'] ?? $sid),
-            (string)$s['full_name'],
+            $prenom,
+            $nom,
         ];
 
         foreach ($displayItems as $item) {
@@ -271,6 +279,7 @@ try {
         $rowHeights[] = 20;
         $rowStyle = array_fill(0, count($row), $xlsx->styleCellSmallBold());
         $rowStyle[1] = $xlsx->styleCellSmallBoldLeft();
+        $rowStyle[2] = $xlsx->styleCellSmallBoldLeft();
         $styleMap[] = $rowStyle;
     }
 

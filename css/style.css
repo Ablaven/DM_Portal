@@ -2329,17 +2329,21 @@ html[data-theme="light"] .floating-schedule .schedule-grid.mini .slot-sub {
     padding-bottom: 8px;
   }
 
-  /* Time column scrolls naturally with the table - NO sticky */
-  .schedule-grid th.corner,
-  .schedule-grid tbody th.time-cell,
+  /* Time column STICKY for easy reading - ENABLED by default */
   .schedule-grid tbody th {
-    position: static !important; /* Remove sticky - let it scroll naturally */
-    background: var(--surface-2) !important;
+    position: sticky;
+    left: 0;
+    z-index: 10;
+    background: var(--surface-2);
   }
 
-  /* Corner cell in header */
+  /* Corner cell in header - ALSO STICKY */
   .schedule-grid thead th.corner {
-    position: static !important;
+    position: sticky !important;
+    left: 0 !important;
+    top: 0 !important;
+    z-index: 11 !important;
+    background: var(--surface-2);
   }
   
   /* Override corner width for tbody th */
@@ -4082,19 +4086,19 @@ html[data-theme="light"] .course-progress-legend {
 .grades-page .eval-grades-table th.col-number,
 .eval-page .eval-grades-table td.col-number,
 .grades-page .eval-grades-table td.col-number {
-  width: 75px;
-  min-width: 75px;
-  max-width: 75px;
+  width: 120px;
+  min-width: 120px;
+  max-width: 120px;
 }
 
 /* Make grade input boxes always visible */
 .eval-page .eval-grades-table td.col-number input[type="number"],
 .grades-page .eval-grades-table td.col-number input[type="number"] {
   width: 100%;
-  min-width: 65px;
-  max-width: 65px;
+  min-width: 100px;
+  max-width: 100px;
   box-sizing: border-box;
-  padding: 6px 3px;
+  padding: 6px 8px;
   font-size: 0.9rem;
 }
 
@@ -4370,6 +4374,23 @@ html[data-theme="light"] .course-progress-legend {
     word-break: break-word;
     overflow-wrap: anywhere;
   }
+}
+
+/* Ensure QR modal maintains bright glassmorphism in fullscreen mode */
+#qrModalCard.qr-fullscreen-active {
+  background: linear-gradient(135deg, rgba(200, 216, 240, 0.92) 0%, rgba(210, 225, 245, 0.95) 100%) !important;
+  backdrop-filter: blur(60px) saturate(180%) brightness(1.08) !important;
+  -webkit-backdrop-filter: blur(60px) saturate(180%) brightness(1.08) !important;
+  box-shadow: 0 24px 56px rgba(18, 72, 200, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+}
+
+/* Apply bright glassmorphism to inner sections in fullscreen mode */
+#qrModalCard.qr-fullscreen-active .modal-body > div {
+  background: rgba(255, 255, 255, 0.75) !important;
+  backdrop-filter: blur(40px) saturate(160%) brightness(1.12) !important;
+  -webkit-backdrop-filter: blur(40px) saturate(160%) brightness(1.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 8px 32px rgba(18, 72, 200, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
 }
 
 .modal-header {
@@ -6191,6 +6212,22 @@ html[data-theme="light"] .course-card:hover {
   border-color: var(--accent);
   outline: none;
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+/* Grade denominator visual hint */
+.grade-denominator {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.eval-grades-table tbody td.col-number {
+  position: relative;
 }
 
 /* Final score column highlight */
@@ -10548,30 +10585,6 @@ html[data-theme="light"] .course-card:hover {
     transform: scale(0.98);
     transition: transform 0.1s ease;
   }
-
-  /* MOBILE: Time column scrolls naturally with the table */
-  .schedule-grid th.corner,
-  .schedule-grid tbody th.time-cell,
-  .schedule-grid tbody th {
-    position: static !important; /* Remove sticky */
-    background: var(--card) !important;
-  }
-
-  /* Header row can stay sticky (top) */
-  .schedule-grid thead th {
-    position: sticky;
-    top: 0;
-    z-index: 8;
-    background: var(--card);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  }
-
-  /* Corner cell scrolls with time column */
-  .schedule-grid thead th.corner {
-    position: sticky;
-    top: 0;
-    z-index: 8;
-  }
 }
 
 /* Light theme adjustments */
@@ -10586,23 +10599,6 @@ html[data-theme="light"] .schedule-grid tbody th {
 
 html[data-theme="light"] .schedule-grid thead th {
   box-shadow: 0 2px 8px rgba(18, 72, 200, 0.08);
-}
-
-/* Ensure QR modal maintains bright glassmorphism in fullscreen mode */
-#qrModalCard.qr-fullscreen-active {
-  background: linear-gradient(135deg, rgba(200, 216, 240, 0.92) 0%, rgba(210, 225, 245, 0.95) 100%) !important;
-  backdrop-filter: blur(60px) saturate(180%) brightness(1.08) !important;
-  -webkit-backdrop-filter: blur(60px) saturate(180%) brightness(1.08) !important;
-  box-shadow: 0 24px 56px rgba(18, 72, 200, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
-}
-
-/* Apply bright glassmorphism to inner sections in fullscreen mode */
-#qrModalCard.qr-fullscreen-active .modal-body > div {
-  background: rgba(255, 255, 255, 0.75) !important;
-  backdrop-filter: blur(40px) saturate(160%) brightness(1.12) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(160%) brightness(1.12) !important;
-  border: 1px solid rgba(255, 255, 255, 0.65) !important;
-  box-shadow: 0 8px 32px rgba(18, 72, 200, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
 }
 
 
@@ -10764,4 +10760,200 @@ html[data-theme="dark"] #qrModalCard.qr-fullscreen-active .modal-body > div {
   box-shadow: 
     0 8px 32px rgba(0, 0, 0, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+
+/* ============================================
+   EVALUATION PAGE UI/UX IMPROVEMENTS
+   ============================================ */
+
+/* Config table improvements */
+.eval-page .schedule-grid thead th {
+  background: var(--surface-2);
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 16px 12px;
+  color: var(--text-secondary);
+}
+
+.eval-page .schedule-grid tbody tr {
+  transition: all 0.2s ease;
+}
+
+.eval-page .schedule-grid tbody tr:hover {
+  background: var(--surface-1);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.eval-page .schedule-grid tbody td {
+  padding: 14px 12px;
+  vertical-align: middle;
+}
+
+.eval-page .schedule-grid select,
+.eval-page .schedule-grid input[type="text"],
+.eval-page .schedule-grid input[type="number"] {
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.9375rem;
+  transition: all 0.2s ease;
+}
+
+.eval-page .schedule-grid select:focus,
+.eval-page .schedule-grid input[type="text"]:focus,
+.eval-page .schedule-grid input[type="number"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.1);
+  outline: none;
+}
+
+/* Better button styling in config table */
+.eval-page .schedule-grid .btn-small {
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+  border-radius: 6px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.eval-page .schedule-grid .btn-small:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+}
+
+/* Total marks indicator */
+#evaluationConfigTotal {
+  font-size: 1.125rem;
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+/* Grading table improvements */
+.eval-grades-table {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.eval-grades-table thead th {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+  padding: 14px 12px;
+  border-bottom: 2px solid var(--card-border);
+}
+
+.eval-grades-table tbody td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.eval-grades-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Grade input styling */
+.eval-grades-table tbody td input[type="number"] {
+  border-radius: 6px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.eval-grades-table tbody td input[type="number"]:hover {
+  border-color: var(--card-border);
+  background: var(--surface-1);
+}
+
+.eval-grades-table tbody td input[type="number"]:focus {
+  background: var(--card);
+  transform: scale(1.05);
+}
+
+/* Student name cell */
+.eval-grades-table tbody td.col-student {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Final score highlight */
+.eval-grades-table tbody td[data-final-score] {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.05);
+}
+
+/* Empty state for config */
+.evaluation-config-empty {
+  padding: 60px 20px;
+  text-align: center;
+}
+
+.evaluation-config-empty .empty-state-icon {
+  font-size: 3.5rem;
+  opacity: 0.4;
+  margin-bottom: 16px;
+}
+
+.evaluation-config-empty .empty-state-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+
+.evaluation-config-empty .empty-state-subtitle {
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+/* Search input styling */
+#evaluationStudentSearch {
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 0.9375rem;
+  transition: all 0.2s ease;
+}
+
+#evaluationStudentSearch:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.1);
+}
+
+/* Tab improvements */
+.eval-page .tabs {
+  border-bottom: none;
+  gap: 4px;
+}
+
+.eval-page .tab {
+  padding: 12px 24px;
+  font-weight: 500;
+  border-bottom: 3px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.eval-page .tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.eval-page .tab:hover:not(.active) {
+  background: var(--surface-1);
+  border-bottom-color: var(--card-border);
 }
