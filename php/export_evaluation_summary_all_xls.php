@@ -100,7 +100,7 @@ try {
         bad_request('No students found for the selected filters.');
     }
 
-    $headerCodes = ['Student Code', 'Prénom', 'Nom'];
+    $headerCodes = ['Student Code', 'Nom', 'Prénom'];
     $headerNames = ['', '', ''];
     foreach ($courses as $course) {
         $type = trim((string)($course['course_type'] ?? ''));
@@ -195,8 +195,8 @@ try {
 
         $row = [
             (string)($student['student_code'] ?? $sid),
-            $prenom,
             $nom,
+            $prenom,
         ];
 
         foreach ($courses as $course) {

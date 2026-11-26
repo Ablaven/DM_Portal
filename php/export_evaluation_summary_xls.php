@@ -160,7 +160,7 @@ try {
         ];
     }
 
-    $header = ['Student Code', 'Prénom', 'Nom', 'Final'];
+    $header = ['Student Code', 'Nom', 'Prénom', 'Final'];
     $totalCols = count($header);
     $yearSem = 'Year ' . (string)$course['year_level'] . ((int)$course['semester'] > 0 ? (' / Sem ' . (string)$course['semester']) : '');
     // semester is already included in $yearSem from the course row; no raw term ID label needed.
@@ -235,8 +235,8 @@ try {
 
         $row = [
             (string)($s['student_code'] ?? $sid),
-            $prenom,
             $nom,
+            $prenom,
             $finalScore !== null ? number_format($finalScore, 2) : '',
         ];
 

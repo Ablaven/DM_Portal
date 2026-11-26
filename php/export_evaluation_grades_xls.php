@@ -166,7 +166,7 @@ try {
         static fn(array $item): bool => (string)($item['category'] ?? '') !== 'attendance'
     ));
 
-    $header = ['Student ID', 'Prénom', 'Nom'];
+    $header = ['Student ID', 'Nom', 'Prénom'];
     foreach ($displayItems as $item) {
         $label = trim((string)$item['label']);
         $header[] = $label !== '' ? $label : 'Item';
@@ -263,8 +263,8 @@ try {
 
         $row = [
             (string)($s['student_code'] ?? $sid),
-            $prenom,
             $nom,
+            $prenom,
         ];
 
         foreach ($displayItems as $item) {
