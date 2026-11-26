@@ -19,6 +19,7 @@ dmportal_log_page_view('admin_panel.php');
 // Get current attendance timeout status
 $pdo = get_pdo();
 $timeoutStatus = dmportal_get_attendance_timeout_status($pdo);
+$qrAttendanceStatus = dmportal_get_qr_attendance_status($pdo);
 
 $importStatus = $_GET['import_status'] ?? '';
 
@@ -165,6 +166,39 @@ $importStatus = $_GET['import_status'] ?? '';
             </div>
             
             <div id="attendanceTimeoutStatus" class="status" role="status" style="margin-top:12px;"></div>
+          </div>
+        </div>
+
+        <!-- QR Attendance Control -->
+        <div style="display:flex; align-items:flex-start; gap:16px; margin-top:24px;">
+          <div style="width:56px; height:56px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, rgba(var(--accent-rgb),0.2), rgba(var(--accent-rgb),0.1)); border-radius:14px; font-size:1.8rem; flex-shrink:0;">
+            📱
+          </div>
+          
+          <div style="flex:1; min-width:250px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; margin-bottom:12px;">
+              <div style="flex:1;">
+                <h3 style="margin:0 0 8px; font-size:1.15rem;">QR Code Attendance</h3>
+                <p class="muted" style="margin:0; font-size:0.9rem; line-height:1.6;">
+                  When <strong>disabled</strong>, students cannot use QR codes and must manually select lectures for attendance.
+                  When <strong>enabled</strong>, students can scan QR codes to quickly mark their attendance.
+                </p>
+              </div>
+              
+              <label class="toggle-switch" style="flex-shrink:0;">
+                <input 
+                  type="checkbox" 
+                  id="qrAttendanceToggle"
+                  <?php echo $qrAttendanceStatus['disabled'] ? 'checked' : ''; ?>
+                />
+                <span class="toggle-slider"></span>
+                <span class="toggle-label" style="margin-left:10px; font-size:0.95rem; font-weight:600;">
+                  <?php echo $qrAttendanceStatus['disabled'] ? 'Disabled' : 'Enabled'; ?>
+                </span>
+              </label>
+            </div>
+            
+            <div id="qrAttendanceStatus" class="status" role="status" style="margin-top:12px;"></div>
           </div>
         </div>
       </div>
@@ -1076,6 +1110,66 @@ $importStatus = $_GET['import_status'] ?? '';
 
         try {
           const response = await fetch("php/toggle_attendance_timeout.php", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            statusDiv.className = "status success";
+            statusDiv.textContent = data.message || "Setting updated successfully.";
+            
+            // Update label text
+            if (labelSpan) {
+              labelSpan.textContent = data.disabled ? "Disabled" : "Enabled";
+            }
+            
+            // Hide status after 5 seconds
+            setTimeout(() => {
+              statusDiv.style.display = "none";
+            }, 5000);
+          } else {
+            // Revert toggle on error
+            toggle.checked = !isChecked;
+            statusDiv.className = "status error";
+            statusDiv.textContent = data.error || "Failed to update setting.";
+          }
+        } catch (error) {
+          // Revert toggle on error
+          toggle.checked = !isChecked;
+          statusDiv.className = "status error";
+          statusDiv.textContent = "Network error. Please try again.";
+          console.error("Toggle error:", error);
+        } finally {
+          toggle.disabled = false;
+        }
+      });
+    })();
+
+    // ── QR Attendance Toggle ────────────────────────────────────────────────
+    (function () {
+      "use strict";
+
+      const toggle = document.getElementById("qrAttendanceToggle");
+      const statusDiv = document.getElementById("qrAttendanceStatus");
+      const labelSpan = toggle?.parentElement?.querySelector(".toggle-label");
+
+      if (!toggle || !statusDiv) return;
+
+      toggle.addEventListener("change", async function () {
+        const isChecked = this.checked;
+        
+        // Disable toggle during request
+        toggle.disabled = true;
+        statusDiv.className = "status info";
+        statusDiv.textContent = "Updating...";
+        statusDiv.style.display = "block";
+
+        try {
+          const response = await fetch("php/toggle_qr_attendance.php", {
             method: "POST",
             headers: {
               "Content-Type": "application/x-www-form-urlencoded",

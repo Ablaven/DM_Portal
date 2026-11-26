@@ -4,6 +4,7 @@ declare(strict_types=1);
 // REQUIRE STUDENT LOGIN
 require_once 'php/db_connect.php';
 require_once 'php/_auth.php';
+require_once 'php/_system_settings_helpers.php';
 
 // Check if logged in as student
 $currentUser = auth_current_user();
@@ -11,6 +12,14 @@ $currentUser = auth_current_user();
 if (!$currentUser || strcasecmp($currentUser['role'], 'Student') !== 0) {
     $currentUrl = $_SERVER['REQUEST_URI'];
     header("Location: login.php?next=" . urlencode($currentUrl));
+    exit;
+}
+
+// Check if QR attendance is disabled
+$pdo = get_pdo();
+if (dmportal_is_qr_attendance_disabled($pdo)) {
+    // Redirect to attendance page (manual selection)
+    header("Location: attendance.php");
     exit;
 }
 

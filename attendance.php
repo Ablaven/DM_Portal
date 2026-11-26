@@ -6,6 +6,8 @@ header('Content-Type: text/html; charset=utf-8');
 
 require_once __DIR__ . '/php/_auth.php';
 require_once __DIR__ . '/php/_navbar.php';
+require_once __DIR__ . '/php/_system_settings_helpers.php';
+require_once __DIR__ . '/php/db_connect.php';
 
 // Attendance page:
 // - Admin/Management: can take attendance for any scheduled slot.
@@ -15,13 +17,17 @@ require_once __DIR__ . '/php/_navbar.php';
 auth_require_page_access('attendance.php');
 auth_require_login();
 
+// Check if QR attendance is disabled
+$pdo = get_pdo();
+$qrDisabled = dmportal_is_qr_attendance_disabled($pdo);
+
 ?><!doctype html> 
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Attendance</title>
-  <link rel="stylesheet" href="css/style.css?v=20260222d" />
+  <link rel="stylesheet" href="css/style.css?v=20261119b" />
 </head>
 <body class="students-view">
   <?php render_portal_navbar('attendance.php'); ?>
@@ -161,7 +167,11 @@ auth_require_login();
 
   <script src="js/core.js?v=20260425a"></script>
   <script src="js/navbar.js?v=20260425a"></script>
-  <script src="js/attendance.js?v=20261110f"></script>
+  <script>
+    // Pass QR attendance setting to JavaScript
+    window.qrAttendanceDisabled = <?php echo $qrDisabled ? 'true' : 'false'; ?>;
+  </script>
+  <script src="js/attendance.js?v=20261126a"></script>
   <script>
     window.dmportal?.initNavbar?.({});
     window.dmportal?.initAttendancePage?.();

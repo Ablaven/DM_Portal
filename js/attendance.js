@@ -302,6 +302,13 @@
         backdrop.style.display = 'none';
       }
       
+      // Ensure modal card has proper backdrop filter for bright glassmorphism
+      const modalCard = modal.querySelector('.modal-card');
+      if (modalCard) {
+        modalCard.style.backdropFilter = "blur(48px) saturate(180%) brightness(1.05)";
+        modalCard.style.webkitBackdropFilter = "blur(48px) saturate(180%) brightness(1.05)";
+      }
+      
       // Modal body: horizontal layout, fills full height
       if (modalBody) {
         modalBody.style.cssText = "display: flex !important; flex-direction: row !important; gap: 24px !important; padding: 32px !important; flex: 1 1 auto !important; overflow: hidden !important; align-items: stretch !important; min-height: 0 !important;";
@@ -358,6 +365,13 @@
       const backdrop = modal.querySelector('.modal-backdrop');
       if (backdrop) {
         backdrop.style.display = '';
+      }
+      
+      // Reset modal card backdrop filter
+      const modalCard = modal.querySelector('.modal-card');
+      if (modalCard) {
+        modalCard.style.backdropFilter = "";
+        modalCard.style.webkitBackdropFilter = "";
       }
       
       // Reset modal body
@@ -1083,7 +1097,7 @@
           }
 
           // Check if QR session should be shown (teachers only, first time, active lecture)
-          if (!isAdmin) {
+          if (!isAdmin && !window.qrAttendanceDisabled) {
             const hasAttendance = chosen.attendance_taken || chosen.hours_counted;
             
             if (!hasAttendance && chosen.lecture_window_state === "active") {

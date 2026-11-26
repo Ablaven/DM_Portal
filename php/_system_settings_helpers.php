@@ -77,6 +77,31 @@ function dmportal_get_attendance_timeout_status(PDO $pdo): array
 }
 
 /**
+ * Check if QR attendance is disabled
+ */
+function dmportal_is_qr_attendance_disabled(PDO $pdo): bool
+{
+    $value = dmportal_get_setting($pdo, 'qr_attendance_disabled', '0');
+    return $value === '1';
+}
+
+/**
+ * Get current QR attendance status
+ */
+function dmportal_get_qr_attendance_status(PDO $pdo): array
+{
+    dmportal_ensure_system_settings_table($pdo);
+    
+    $disabled = dmportal_is_qr_attendance_disabled($pdo);
+    
+    return [
+        'disabled' => $disabled,
+        'enabled' => !$disabled,
+        'status' => $disabled ? 'Disabled' : 'Enabled',
+    ];
+}
+
+/**
  * Get all available pages grouped by role
  * @return array<string, array<string>>
  */
