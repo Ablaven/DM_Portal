@@ -1672,6 +1672,174 @@
       }
     });
 
+    // Auto-Create Next Prep Week
+    document.getElementById("autoCreatePrepWeekBtn")?.addEventListener("click", async () => {
+      try {
+        // Find the active week
+        const activeWeek = state.weeks.find(w => w.status === 'active');
+        if (!activeWeek) {
+          setStatusById("weekManagementStatus", "No active week found.", "error");
+          return;
+        }
+
+        // Show selection modal first
+        const selection = await showPrepWeekSelectionModal();
+        if (!selection) {
+          setStatusById("weekManagementStatus", "");
+          return;
+        }
+
+        const { mode, count } = selection; // mode: 'single' or 'multiple', count: number
+
+        // Parse start date in LOCAL timezone (not UTC)
+        const [year, month, day] = activeWeek.start_date.split('-').map(Number);
+        const activeStartDate = new Date(year, month - 1, day);
+        
+        if (mode === 'single') {
+          await createSinglePrepWeek(activeWeek, activeStartDate);
+        } else {
+          await createMultiplePrepWeeks(activeWeek, activeStartDate, count);
+        }
+
+      } catch (err) {
+        console.error("Auto-create prep week error:", err);
+        setStatusById("weekManagementStatus", err.message || "Failed to create prep week.", "error");
+      }
+    });
+
+    async function createSinglePrepWeek(activeWeek, activeStartDate) {
+      // Add 7 days to get next Sunday
+      const nextStartDate = new Date(activeStartDate);
+      nextStartDate.setDate(activeStartDate.getDate() + 7);
+      
+      // Verify it's a Sunday (day 0)
+      if (nextStartDate.getDay() !== 0) {
+        console.error('Date calculation error: Next week not on Sunday');
+        setStatusById("weekManagementStatus", "Error: Active week doesn't start on Sunday. Cannot calculate next week.", "error");
+        return;
+      }
+      
+      // Format as YYYY-MM-DD in local timezone
+      const year2 = nextStartDate.getFullYear();
+      const month2 = String(nextStartDate.getMonth() + 1).padStart(2, '0');
+      const day2 = String(nextStartDate.getDate()).padStart(2, '0');
+      const nextStartDateStr = `${year2}-${month2}-${day2}`;
+      
+      const nextWeekNumber = (parseInt(activeWeek.label.match(/\d+/)?.[0] || '0') || 0) + 1;
+
+      // Check if next week already exists
+      const existingNextWeek = state.weeks.find(w => w.start_date === nextStartDateStr);
+      if (existingNextWeek) {
+        setStatusById("weekManagementStatus", `Week already exists starting ${nextStartDateStr}`, "error");
+        return;
+      }
+
+      // Show confirmation modal
+      const confirmed = await showAutoCreatePrepWeekConfirmModal(
+        activeWeek.label,
+        `Week ${nextWeekNumber}`,
+        nextStartDateStr,
+        'single'
+      );
+
+      if (!confirmed) {
+        setStatusById("weekManagementStatus", "");
+        return;
+      }
+
+      setStatusById("weekManagementStatus", "Creating prep week...");
+      
+      const fd = new FormData();
+      fd.append("start_date", nextStartDateStr);
+      fd.append("week_type", "PREP");
+      
+      const payload = await fetchJson("php/start_week.php", { method: "POST", body: fd });
+
+      // Refresh week list
+      await loadWeeks();
+      renderWeeksSelect();
+
+      const weekLabel = payload.data?.label || "Week";
+      setStatusById("weekManagementStatus", `✓ ${weekLabel} created (PREP)`, "success");
+    }
+
+    async function createMultiplePrepWeeks(activeWeek, activeStartDate, count) {
+      // Calculate all weeks first
+      const weeksToCreate = [];
+      let currentDate = new Date(activeStartDate);
+      let currentWeekNumber = parseInt(activeWeek.label.match(/\d+/)?.[0] || '0') || 0;
+
+      for (let i = 0; i < count; i++) {
+        currentDate.setDate(currentDate.getDate() + 7);
+        currentWeekNumber++;
+
+        const year = currentDate.getFullYear();
+        const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+        const day = String(currentDate.getDate()).padStart(2, '0');
+        const dateStr = `${year}-${month}-${day}`;
+
+        // Check if week already exists
+        const existing = state.weeks.find(w => w.start_date === dateStr);
+        if (!existing) {
+          weeksToCreate.push({
+            weekNumber: currentWeekNumber,
+            startDate: dateStr,
+            dateObj: new Date(currentDate)
+          });
+        }
+      }
+
+      if (weeksToCreate.length === 0) {
+        setStatusById("weekManagementStatus", "All weeks in range already exist.", "error");
+        return;
+      }
+
+      // Show confirmation modal with all weeks
+      const confirmed = await showAutoCreatePrepWeekConfirmModal(
+        activeWeek.label,
+        null,
+        null,
+        'multiple',
+        weeksToCreate
+      );
+
+      if (!confirmed) {
+        setStatusById("weekManagementStatus", "");
+        return;
+      }
+
+      // Create weeks one by one with progress
+      let created = 0;
+      let skipped = 0;
+
+      for (let i = 0; i < weeksToCreate.length; i++) {
+        const week = weeksToCreate[i];
+        setStatusById("weekManagementStatus", `Creating Week ${week.weekNumber}... (${i + 1}/${weeksToCreate.length})`, "info");
+
+        try {
+          const fd = new FormData();
+          fd.append("start_date", week.startDate);
+          fd.append("week_type", "PREP");
+          
+          await fetchJson("php/start_week.php", { method: "POST", body: fd });
+          created++;
+        } catch (err) {
+          console.error(`Failed to create Week ${week.weekNumber}:`, err);
+          skipped++;
+        }
+
+        // Small delay to show progress
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
+
+      // Refresh week list
+      await loadWeeks();
+      renderWeeksSelect();
+
+      const summary = `✓ Created ${created} prep week${created !== 1 ? 's' : ''}${skipped > 0 ? ` (${skipped} skipped)` : ''}`;
+      setStatusById("weekManagementStatus", summary, "success");
+    }
+
     document.getElementById("stopWeekBtn")?.addEventListener("click", async () => {
       try {
         setStatusById("weekManagementStatus", "Stopping active week...");
@@ -2335,3 +2503,290 @@
     });
   }
 
+
+// Prep Week Selection Modal (Single vs Multiple)
+function showPrepWeekSelectionModal() {
+  return new Promise((resolve) => {
+    let modal = document.getElementById("prepWeekSelectionModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "prepWeekSelectionModal";
+      modal.className = "modal";
+      modal.setAttribute("aria-hidden", "true");
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div class="modal-backdrop" data-prep-select-close="cancel"></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="prepWeekSelectionTitle" style="max-width:580px;">
+        <div class="modal-header" style="background:linear-gradient(135deg, rgba(var(--accent-rgb), 0.08), rgba(var(--accent-rgb), 0.02)); border-bottom:1px solid var(--card-border); padding:24px 28px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div style="width:48px; height:48px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, var(--accent), rgba(var(--accent-rgb), 0.8)); border-radius:12px; box-shadow:0 4px 12px rgba(var(--accent-rgb), 0.3);">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="4" width="18" height="18" rx="2" stroke="white" stroke-width="2"/>
+                <path d="M3 10h18M9 4v4M15 4v4" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                <path d="M12 14v4M10 16h4" stroke="white" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div>
+              <h3 id="prepWeekSelectionTitle" style="margin:0 0 4px; font-size:1.3rem; font-weight:700;">Create Prep Weeks</h3>
+              <p style="margin:0; font-size:0.88rem; color:var(--muted);">Choose how many weeks to create</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-body" style="padding:28px;">
+          
+          <!-- Single Week Option -->
+          <button type="button" id="prepWeekSingleBtn" style="width:100%; padding:20px; background:var(--surface-2); border:2px solid var(--card-border); border-radius:14px; cursor:pointer; transition:all 0.2s ease; margin-bottom:16px; text-align:left; display:flex; align-items:center; gap:16px;" onmouseover="this.style.borderColor='var(--accent)'; this.style.background='rgba(var(--accent-rgb), 0.05)'" onmouseout="this.style.borderColor='var(--card-border)'; this.style.background='var(--surface-2)'">
+            <div style="width:56px; height:56px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, rgba(var(--accent-rgb), 0.15), rgba(var(--accent-rgb), 0.08)); border-radius:12px; flex-shrink:0;">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/>
+                <path d="M3 10h18M9 4v4M15 4v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div style="flex:1;">
+              <div style="font-size:1.1rem; font-weight:700; margin-bottom:4px; color:var(--text);">Single Week</div>
+              <div style="font-size:0.88rem; color:var(--muted); line-height:1.5;">Create just the next prep week</div>
+            </div>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="flex-shrink:0; color:var(--muted);">
+              <path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <!-- Multiple Weeks Option -->
+          <div style="padding:20px; background:var(--surface-2); border:2px solid var(--card-border); border-radius:14px;">
+            <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
+              <div style="width:56px; height:56px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, rgba(var(--warning-rgb), 0.15), rgba(var(--warning-rgb), 0.08)); border-radius:12px; flex-shrink:0;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                  <rect x="2" y="3" width="8" height="8" rx="1" stroke="currentColor" stroke-width="2"/>
+                  <rect x="14" y="3" width="8" height="8" rx="1" stroke="currentColor" stroke-width="2"/>
+                  <rect x="2" y="13" width="8" height="8" rx="1" stroke="currentColor" stroke-width="2"/>
+                  <rect x="14" y="13" width="8" height="8" rx="1" stroke="currentColor" stroke-width="2"/>
+                </svg>
+              </div>
+              <div style="flex:1;">
+                <div style="font-size:1.1rem; font-weight:700; margin-bottom:4px; color:var(--text);">Multiple Weeks</div>
+                <div style="font-size:0.88rem; color:var(--muted); line-height:1.5;">Create a range of prep weeks</div>
+              </div>
+            </div>
+            
+            <div style="display:flex; align-items:center; gap:12px;">
+              <label style="font-size:0.9rem; font-weight:600; color:var(--text);">Create next</label>
+              <input type="number" id="prepWeekCountInput" min="1" value="8" style="width:80px; padding:10px 12px; font-size:1rem; font-weight:600; text-align:center; border:2px solid var(--card-border); border-radius:8px; background:var(--surface-1);" />
+              <label style="font-size:0.9rem; font-weight:600; color:var(--text);">weeks</label>
+              <button type="button" id="prepWeekMultipleBtn" class="btn btn-primary" style="margin-left:auto;">
+                Create Range
+              </button>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-actions" style="padding:20px 28px; background:var(--surface-1); border-top:1px solid var(--card-border);">
+          <button class="btn btn-secondary" type="button" data-prep-select-close="cancel" style="width:100%;">Cancel</button>
+        </div>
+      </div>
+    `;
+
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+
+    const closeModal = (result) => {
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+      resolve(result);
+    };
+
+    document.getElementById("prepWeekSingleBtn")?.addEventListener("click", () => {
+      closeModal({ mode: 'single', count: 1 });
+    }, { once: true });
+
+    document.getElementById("prepWeekMultipleBtn")?.addEventListener("click", () => {
+      const count = parseInt(document.getElementById("prepWeekCountInput")?.value || '1');
+      if (count < 1) {
+        alert('Please enter a valid number of weeks (minimum 1)');
+        return;
+      }
+      closeModal({ mode: 'multiple', count });
+    }, { once: true });
+
+    modal.querySelectorAll("[data-prep-select-close]").forEach((el) => {
+      el.addEventListener("click", () => closeModal(null), { once: true });
+    });
+  });
+}
+
+// Auto-Create Prep Week Confirmation Modal
+function showAutoCreatePrepWeekConfirmModal(currentWeekLabel, nextWeekLabel, nextStartDate, mode = 'single', weeksToCreate = []) {
+  return new Promise((resolve) => {
+    const escapeHtml = window.dmportal?.escapeHtml || ((s) => String(s));
+    let modal = document.getElementById("autoCreatePrepWeekConfirmModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "autoCreatePrepWeekConfirmModal";
+      modal.className = "modal";
+      modal.setAttribute("aria-hidden", "true");
+      document.body.appendChild(modal);
+    }
+
+    const formatDate = (dateStr) => {
+      const date = new Date(dateStr + 'T00:00:00');
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      return date.toLocaleDateString('en-US', options);
+    };
+
+    let bodyContent = '';
+    
+    if (mode === 'single') {
+      bodyContent = `
+        <!-- Main Info Card -->
+        <div style="padding:20px; background:var(--surface-2); border:1px solid var(--card-border); border-radius:14px; margin-bottom:20px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+            <div style="flex:1;">
+              <div style="font-size:0.8rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:6px; font-weight:600;">Creating</div>
+              <div style="font-size:1.5rem; font-weight:700; color:var(--accent);">${escapeHtml(nextWeekLabel)}</div>
+            </div>
+            <div style="padding:8px 16px; background:rgba(var(--warning-rgb), 0.12); border:1px solid rgba(var(--warning-rgb), 0.3); border-radius:20px; font-size:0.85rem; font-weight:700; color:var(--warning);">
+              PREP
+            </div>
+          </div>
+          
+          <div style="height:1px; background:var(--card-border); margin:16px 0;"></div>
+          
+          <div style="display:grid; gap:12px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="color:var(--accent); flex-shrink:0;">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <div>
+                <div style="font-size:0.78rem; color:var(--muted); margin-bottom:2px;">Start Date</div>
+                <div style="font-size:0.95rem; font-weight:600;">${formatDate(nextStartDate)}</div>
+              </div>
+            </div>
+            
+            <div style="display:flex; align-items:center; gap:10px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="color:var(--muted); flex-shrink:0;">
+                <path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <div>
+                <div style="font-size:0.78rem; color:var(--muted); margin-bottom:2px;">Following</div>
+                <div style="font-size:0.95rem; font-weight:600;">${escapeHtml(currentWeekLabel)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Features List -->
+        <div style="display:grid; gap:10px;">
+          <div style="display:flex; align-items:flex-start; gap:10px; padding:12px 14px; background:rgba(var(--success-rgb), 0.06); border-left:3px solid var(--success); border-radius:8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="color:var(--success); flex-shrink:0; margin-top:1px;">
+              <path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div style="font-size:0.88rem; line-height:1.5;">Created as <strong>PREP</strong> (inactive week)</div>
+          </div>
+          
+          <div style="display:flex; align-items:flex-start; gap:10px; padding:12px 14px; background:rgba(var(--success-rgb), 0.06); border-left:3px solid var(--success); border-radius:8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="color:var(--success); flex-shrink:0; margin-top:1px;">
+              <path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div style="font-size:0.88rem; line-height:1.5;">Schedule starts <strong>empty</strong> (no slots filled)</div>
+          </div>
+          
+          <div style="display:flex; align-items:flex-start; gap:10px; padding:12px 14px; background:rgba(var(--success-rgb), 0.06); border-left:3px solid var(--success); border-radius:8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="color:var(--success); flex-shrink:0; margin-top:1px;">
+              <path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div style="font-size:0.88rem; line-height:1.5;">Ready for manual slot assignment</div>
+          </div>
+        </div>
+      `;
+    } else {
+      // Multiple weeks mode
+      const weeksList = weeksToCreate.map(week => `
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--surface-1); border:1px solid var(--card-border); border-radius:8px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div style="width:40px; height:40px; display:flex; align-items:center; justify-content:center; background:rgba(var(--accent-rgb), 0.1); border-radius:8px; font-weight:700; color:var(--accent); font-size:0.9rem;">
+              ${week.weekNumber}
+            </div>
+            <div>
+              <div style="font-weight:600; font-size:0.95rem;">Week ${week.weekNumber}</div>
+              <div style="font-size:0.8rem; color:var(--muted);">${formatDate(week.startDate)}</div>
+            </div>
+          </div>
+          <div style="padding:4px 12px; background:rgba(var(--warning-rgb), 0.1); border:1px solid rgba(var(--warning-rgb), 0.25); border-radius:12px; font-size:0.75rem; font-weight:700; color:var(--warning);">
+            PREP
+          </div>
+        </div>
+      `).join('');
+
+      bodyContent = `
+        <div style="padding:20px; background:var(--surface-2); border:1px solid var(--card-border); border-radius:14px; margin-bottom:20px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+            <div>
+              <div style="font-size:0.8rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:6px; font-weight:600;">Creating Multiple Weeks</div>
+              <div style="font-size:1.5rem; font-weight:700; color:var(--accent);">${weeksToCreate.length} Prep Week${weeksToCreate.length !== 1 ? 's' : ''}</div>
+            </div>
+          </div>
+          
+          <div style="font-size:0.88rem; color:var(--muted); line-height:1.5;">
+            Following <strong>${escapeHtml(currentWeekLabel)}</strong>, all weeks will be created as PREP (inactive) with empty schedules.
+          </div>
+        </div>
+
+        <div style="max-height:400px; overflow-y:auto; display:grid; gap:10px; padding:4px;">
+          ${weeksList}
+        </div>
+      `;
+    }
+
+    modal.innerHTML = `
+      <div class="modal-backdrop" data-prep-confirm-close="cancel"></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="autoCreatePrepWeekTitle" style="max-width:580px;">
+        <div class="modal-header" style="background:linear-gradient(135deg, rgba(var(--accent-rgb), 0.08), rgba(var(--accent-rgb), 0.02)); border-bottom:1px solid var(--card-border); padding:24px 28px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div style="width:48px; height:48px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, var(--accent), rgba(var(--accent-rgb), 0.8)); border-radius:12px; box-shadow:0 4px 12px rgba(var(--accent-rgb), 0.3);">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="4" width="18" height="18" rx="2" stroke="white" stroke-width="2"/>
+                <path d="M3 10h18M9 4v4M15 4v4" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                <path d="M12 14v4M10 16h4" stroke="white" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div>
+              <h3 id="autoCreatePrepWeekTitle" style="margin:0 0 4px; font-size:1.3rem; font-weight:700;">Confirm Prep Week${mode === 'multiple' ? 's' : ''}</h3>
+              <p style="margin:0; font-size:0.88rem; color:var(--muted);">Review before creating</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-body" style="padding:28px;">
+          ${bodyContent}
+        </div>
+        <div class="modal-actions" style="padding:20px 28px; background:var(--surface-1); border-top:1px solid var(--card-border);">
+          <button class="btn btn-secondary" type="button" data-prep-confirm-close="cancel" style="flex:1;">Cancel</button>
+          <button class="btn btn-primary" type="button" data-prep-confirm-close="confirm" style="flex:2;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="vertical-align:middle; margin-right:6px;">
+              <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+            Create ${mode === 'multiple' ? `${weeksToCreate.length} ` : ''}Prep Week${mode === 'multiple' ? 's' : ''}
+          </button>
+        </div>
+      </div>
+    `;
+
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+
+    const closeModal = (result) => {
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+      resolve(result === 'confirm');
+    };
+
+    modal.querySelectorAll("[data-prep-confirm-close]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        const result = e.currentTarget.dataset.prepConfirmClose;
+        closeModal(result);
+      }, { once: true });
+    });
+  });
+}

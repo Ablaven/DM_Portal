@@ -161,6 +161,19 @@ auth_require_roles(['admin','management']);
                     <button id="updateWeekTypeBtn" class="btn btn-secondary btn-small" type="button">Update</button>
                   </div>
                 </div>
+                
+                <div style="height:1px; background:var(--card-border);"></div>
+                
+                <!-- Auto-Create Next Prep Week -->
+                <div>
+                  <div class="muted" style="font-size:0.8rem; margin-bottom:8px;">Quick Prep Week</div>
+                  <button id="autoCreatePrepWeekBtn" class="btn btn-secondary btn-small" type="button" style="width:100%;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="vertical-align:middle; margin-right:4px;">
+                      <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    Auto-Create Next Prep Week
+                  </button>
+                </div>
               </div>
               
               <div id="weekManagementStatus" class="status" role="status" aria-live="polite" style="margin-top:12px; font-size:0.85rem;"></div>
@@ -435,7 +448,7 @@ auth_require_roles(['admin','management']);
 
   <script src="js/core.js?v=20261109a"></script>
   <script src="js/navbar.js?v=20260914e"></script>
-  <script src="js/schedule_builder.js?v=20261109a"></script>
+  <script src="js/schedule_builder.js?v=20261127e"></script>
   <script>
     // FORCE remove sticky positioning immediately
     (function() {
