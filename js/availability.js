@@ -989,9 +989,17 @@
     const unavailBtn = document.getElementById("addUnavailabilityBtn");
     unavailBtn?.addEventListener("click", openUnavailabilityModal);
 
+    // Add Doctor Availability button (admin only)
+    const addDoctorAvailBtn = document.getElementById("addDoctorAvailabilityBtn");
+    addDoctorAvailBtn?.addEventListener("click", openAddDoctorAvailabilityModal);
+
     // Unavailability form
     const unavailForm = document.getElementById("unavailabilityForm");
     unavailForm?.addEventListener("submit", submitUnavailability);
+
+    // Add Doctor Availability form
+    const addAvailForm = document.getElementById("addDoctorAvailabilityForm");
+    addAvailForm?.addEventListener("submit", submitAddDoctorAvailability);
 
     // Modal close handlers
     document.querySelectorAll("[data-close='modal']").forEach(el => {
@@ -1043,6 +1051,121 @@
       setStatusById("availabilityStatus", err.message, "error");
     }
   }
+
+  // ============================================
+  // ADD DOCTOR AVAILABILITY MODAL (ADMIN)
+  // ============================================
+
+  function openAddDoctorAvailabilityModal() {
+    const modal = document.getElementById("addDoctorAvailabilityModal");
+    if (!modal) return;
+
+    // Populate doctor dropdown
+    const doctorSelect = document.getElementById("addAvailDoctorSelect");
+    if (doctorSelect && availabilityState.doctors.length > 0) {
+      doctorSelect.innerHTML = '<option value="">Choose a doctor...</option>';
+      availabilityState.doctors.forEach(doctor => {
+        const opt = document.createElement("option");
+        opt.value = doctor.doctor_id;
+        opt.textContent = doctor.full_name;
+        doctorSelect.appendChild(opt);
+      });
+    }
+
+    // Clear form
+    document.getElementById("addDoctorAvailabilityForm")?.reset();
+    const statusEl = document.getElementById("addAvailStatus");
+    if (statusEl) {
+      statusEl.textContent = "";
+      statusEl.className = "status";
+    }
+
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+  }
+
+  async function submitAddDoctorAvailability(e) {
+    e.preventDefault();
+    const statusEl = document.getElementById("addAvailStatus");
+
+    if (!availabilityState.activeWeekId) {
+      if (statusEl) {
+        statusEl.textContent = "Please select a week first.";
+        statusEl.className = "status status-error";
+      }
+      return;
+    }
+
+    try {
+      const doctorId = document.getElementById("addAvailDoctorSelect")?.value;
+      if (!doctorId) throw new Error("Please select a doctor.");
+
+      // Get selected days
+      const dayCheckboxes = document.querySelectorAll('input[name="availDays"]:checked');
+      const selectedDays = Array.from(dayCheckboxes).map(cb => cb.value);
+
+      if (selectedDays.length === 0) throw new Error("Please select at least one day.");
+
+      // Get selected slots
+      const slotCheckboxes = document.querySelectorAll('input[name="availSlots"]:checked');
+      const selectedSlots = Array.from(slotCheckboxes).map(cb => cb.value);
+
+      if (selectedSlots.length === 0) throw new Error("Please select at least one time slot.");
+
+      if (statusEl) {
+        statusEl.textContent = "Adding availability...";
+        statusEl.className = "status status-info";
+      }
+
+      // Create availability for each day/slot combination
+      let successCount = 0;
+      let errorCount = 0;
+
+      for (const day of selectedDays) {
+        for (const slot of selectedSlots) {
+          try {
+            const fd = new FormData();
+            fd.append("doctor_id", doctorId);
+            fd.append("week_id", String(availabilityState.activeWeekId));
+            fd.append("day_of_week", day);
+            fd.append("slot_number", slot);
+            fd.append("action", "add");
+
+            const payload = await fetchJson("php/set_doctor_availability.php", { method: "POST", body: fd });
+            if (payload.success) {
+              successCount++;
+            } else {
+              errorCount++;
+            }
+          } catch (err) {
+            console.error(`Failed to set availability for ${day} slot ${slot}:`, err);
+            errorCount++;
+          }
+        }
+      }
+
+      document.getElementById("addDoctorAvailabilityModal")?.classList.remove("open");
+
+      // Refresh if the current doctor was updated
+      if (String(doctorId) === String(availabilityState.activeDoctorId)) {
+        await refreshAvailability();
+        renderGrid();
+      }
+
+      const summary = `Added ${successCount} availability slot${successCount !== 1 ? 's' : ''}${errorCount > 0 ? ` (${errorCount} failed)` : ''}`;
+      showSuccess(summary);
+
+    } catch (err) {
+      if (statusEl) {
+        statusEl.textContent = err.message || "Failed to add availability";
+        statusEl.className = "status status-error";
+      }
+    }
+  }
+
+  // Expose functions globally
+  window.openAddDoctorAvailabilityModal = openAddDoctorAvailabilityModal;
+  window.submitAddDoctorAvailability = submitAddDoctorAvailability;
 
   window.dmportal = window.dmportal || {};
   window.dmportal.initAvailabilityView = initAvailabilityView;

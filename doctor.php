@@ -28,7 +28,7 @@ if ($doctorId > 0) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Doctor</title>
-  <link rel="stylesheet" href="css/style.css?v=20260222d" />
+  <link rel="stylesheet" href="css/style.css?v=20261119b" />
 </head>
 <body class="doctor-view">
   <?php render_portal_navbar('doctor.php'); ?>

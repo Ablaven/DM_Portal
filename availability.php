@@ -26,7 +26,7 @@ if ($role === 'teacher') {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Availability Management</title>
-  <link rel="stylesheet" href="css/style.css?v=20260222d" />
+  <link rel="stylesheet" href="css/style.css?v=20261119b" />
   <link rel="stylesheet" href="css/availability.css?v=20261213a" />
 </head>
 <body class="availability-view">
@@ -92,16 +92,29 @@ if ($role === 'teacher') {
           <?php endif; ?>
         </div>
 
-        <div class="availability-actions">
+        <!-- Action Buttons Grid (2x2) -->
+        <div class="availability-actions" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <button id="copyAvailabilityBtn" class="btn btn-secondary" type="button" title="Copy from previous week">
             <span class="btn-label">Copy from Previous</span>
           </button>
           <button id="clearAvailabilityBtn" class="btn btn-danger" type="button" title="Clear all availability for this week">
             <span class="btn-label">Clear Week</span>
           </button>
+          <?php if ($role === 'admin' || $role === 'management'): ?>
+          <button id="addDoctorAvailabilityBtn" class="btn btn-primary" type="button" title="Add availability for a doctor">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="vertical-align:middle; margin-right:4px;">
+              <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span class="btn-label">Add Doctor Availability</span>
+          </button>
           <button id="addUnavailabilityBtn" class="btn btn-secondary" type="button" title="Add unavailability period">
             <span class="btn-label">Add Unavailability</span>
           </button>
+          <?php else: ?>
+          <button id="addUnavailabilityBtn" class="btn btn-secondary" type="button" title="Add unavailability period" style="grid-column: span 2;">
+            <span class="btn-label">Add Unavailability</span>
+          </button>
+          <?php endif; ?>
         </div>
       </div>
 
@@ -226,6 +239,89 @@ if ($role === 'teacher') {
     </div>
   </div>
 
+  <!-- Add Doctor Availability Modal (Admin Only) -->
+  <?php if ($role === 'admin' || $role === 'management'): ?>
+  <div id="addDoctorAvailabilityModal" class="modal" aria-hidden="true">
+    <div class="modal-backdrop" onclick="this.parentElement.classList.remove('open');"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addDoctorAvailabilityTitle">
+      <div class="modal-header">
+        <h3 id="addDoctorAvailabilityTitle">Add Doctor Availability</h3>
+        <button class="btn btn-small btn-secondary" type="button" onclick="document.getElementById('addDoctorAvailabilityModal').classList.remove('open');">Close</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="field">
+          <label for="addAvailDoctorSelect">Doctor</label>
+          <select id="addAvailDoctorSelect" required>
+            <option value="">Select a doctor</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Days of Week</label>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px;">
+            <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availDays" value="SUN" />
+              <span>Sunday</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availDays" value="MON" />
+              <span>Monday</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availDays" value="TUE" />
+              <span>Tuesday</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availDays" value="WED" />
+              <span>Wednesday</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availDays" value="THU" />
+              <span>Thursday</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Time Slots</label>
+          <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px;">
+            <label style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availSlots" value="1" />
+              <span>Slot 1 — 8:30 AM to 10:00 AM</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availSlots" value="2" />
+              <span>Slot 2 — 10:10 AM to 11:30 AM</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availSlots" value="3" />
+              <span>Slot 3 — 11:40 AM to 1:00 PM</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availSlots" value="4" />
+              <span>Slot 4 — 1:10 PM to 2:40 PM</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; transition: background 0.15s ease;">
+              <input type="checkbox" name="availSlots" value="5" />
+              <span>Slot 5 — 2:50 PM to 4:20 PM</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="addAvailStatus" class="status" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn" onclick="document.getElementById('addDoctorAvailabilityForm')?.dispatchEvent(new Event('submit'));">Add Availability</button>
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('addDoctorAvailabilityModal').classList.remove('open');">Cancel</button>
+      </div>
+
+      <form id="addDoctorAvailabilityForm" onsubmit="window.submitAddDoctorAvailability?.(event); return false;" style="display:none;"></form>
+    </div>
+  </div>
+  <?php endif; ?>
+
   <script>
     window.AVAILABILITY_DOCTOR_ID = <?php echo json_encode($doctorId); ?>;
     window.AVAILABILITY_ROLE = <?php echo json_encode($role); ?>;
@@ -233,7 +329,7 @@ if ($role === 'teacher') {
   </script>
   <script src="js/core.js?v=20260425a"></script>
   <script src="js/navbar.js?v=20260425a"></script>
-  <script src="js/availability.js?v=20261213a"></script>
+  <script src="js/availability.js?v=20261127a"></script>
   <script>
     window.dmportal?.initNavbar?.({});
     window.dmportal?.initAvailabilityView?.({

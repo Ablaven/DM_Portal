@@ -448,7 +448,7 @@ auth_require_roles(['admin','management']);
 
   <script src="js/core.js?v=20261109a"></script>
   <script src="js/navbar.js?v=20260914e"></script>
-  <script src="js/schedule_builder.js?v=20261127e"></script>
+  <script src="js/schedule_builder.js?v=20261201a"></script>
   <script>
     // FORCE remove sticky positioning immediately
     (function() {

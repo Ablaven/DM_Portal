@@ -1689,16 +1689,16 @@
           return;
         }
 
-        const { mode, count } = selection; // mode: 'single' or 'multiple', count: number
+        const { mode, count, autoFill, copyAvailability } = selection; // mode: 'single' or 'multiple', count: number, autoFill: boolean, copyAvailability: boolean
 
         // Parse start date in LOCAL timezone (not UTC)
         const [year, month, day] = activeWeek.start_date.split('-').map(Number);
         const activeStartDate = new Date(year, month - 1, day);
         
         if (mode === 'single') {
-          await createSinglePrepWeek(activeWeek, activeStartDate);
+          await createSinglePrepWeek(activeWeek, activeStartDate, autoFill, copyAvailability);
         } else {
-          await createMultiplePrepWeeks(activeWeek, activeStartDate, count);
+          await createMultiplePrepWeeks(activeWeek, activeStartDate, count, autoFill, copyAvailability);
         }
 
       } catch (err) {
@@ -1707,7 +1707,7 @@
       }
     });
 
-    async function createSinglePrepWeek(activeWeek, activeStartDate) {
+    async function createSinglePrepWeek(activeWeek, activeStartDate, autoFill = false, copyAvailability = false) {
       // Add 7 days to get next Sunday
       const nextStartDate = new Date(activeStartDate);
       nextStartDate.setDate(activeStartDate.getDate() + 7);
@@ -1755,15 +1755,70 @@
       
       const payload = await fetchJson("php/start_week.php", { method: "POST", body: fd });
 
-      // Refresh week list
-      await loadWeeks();
-      renderWeeksSelect();
-
+      const newWeekId = payload.data?.week_id;
       const weekLabel = payload.data?.label || "Week";
-      setStatusById("weekManagementStatus", `✓ ${weekLabel} created (PREP)`, "success");
+
+      // If copy availability is enabled, clone from previous week
+      if (copyAvailability && newWeekId) {
+        try {
+          setStatusById("weekManagementStatus", "Copying availability...");
+          await copyAvailabilityFromPreviousWeek(activeWeek.week_id, newWeekId);
+        } catch (err) {
+          console.error("Failed to copy availability:", err);
+          // Continue anyway
+        }
+      }
+
+      // If auto-fill is enabled, generate and preview schedule
+      if (autoFill && newWeekId) {
+        try {
+          setStatusById("weekManagementStatus", "Generating schedule...");
+          
+          const schedFd = new FormData();
+          schedFd.append("week_id", newWeekId);
+          const schedPayload = await fetchJson("php/auto_generate_prep_schedule.php", { method: "POST", body: schedFd });
+          
+          if (schedPayload.success && schedPayload.data?.schedule) {
+            const schedule = schedPayload.data.schedule;
+            
+            if (schedule.length === 0) {
+              setStatusById("weekManagementStatus", `✓ ${weekLabel} created (PREP) - No schedule generated (no doctor availability)`, "success");
+            } else {
+              // Show preview modal
+              const accepted = await showSchedulePreviewModal(newWeekId, weekLabel, schedule);
+              
+              if (accepted) {
+                // Apply the schedule by saving all slots
+                setStatusById("weekManagementStatus", "Applying schedule...");
+                await applyScheduleToWeek(newWeekId, window._previewSchedule || schedule);
+                
+                // Refresh to show the new schedule
+                await loadWeeks();
+                renderWeeksSelect();
+                // Switch to the new week
+                state.activeWeekId = newWeekId;
+                await refreshSchedule();
+                setStatusById("weekManagementStatus", `✓ ${weekLabel} created with auto-filled schedule`, "success");
+              } else {
+                setStatusById("weekManagementStatus", `✓ ${weekLabel} created (PREP) - Schedule not applied`, "success");
+              }
+            }
+          } else {
+            setStatusById("weekManagementStatus", `✓ ${weekLabel} created (PREP) - Failed to generate schedule`, "warning");
+          }
+        } catch (err) {
+          console.error("Auto-fill schedule error:", err);
+          setStatusById("weekManagementStatus", `✓ ${weekLabel} created (PREP) - Schedule generation failed`, "warning");
+        }
+      } else {
+        // No auto-fill, just refresh
+        await loadWeeks();
+        renderWeeksSelect();
+        setStatusById("weekManagementStatus", `✓ ${weekLabel} created (PREP)`, "success");
+      }
     }
 
-    async function createMultiplePrepWeeks(activeWeek, activeStartDate, count) {
+    async function createMultiplePrepWeeks(activeWeek, activeStartDate, count, autoFill = false, copyAvailability = false) {
       // Calculate all weeks first
       const weeksToCreate = [];
       let currentDate = new Date(activeStartDate);
@@ -1811,6 +1866,8 @@
       // Create weeks one by one with progress
       let created = 0;
       let skipped = 0;
+      let sourceWeekId = activeWeek.week_id; // Start with active week as source
+      const createdWeekIds = [];
 
       for (let i = 0; i < weeksToCreate.length; i++) {
         const week = weeksToCreate[i];
@@ -1821,8 +1878,24 @@
           fd.append("start_date", week.startDate);
           fd.append("week_type", "PREP");
           
-          await fetchJson("php/start_week.php", { method: "POST", body: fd });
-          created++;
+          const payload = await fetchJson("php/start_week.php", { method: "POST", body: fd });
+          const newWeekId = payload.data?.week_id;
+          const weekLabel = payload.data?.label || `Week ${week.weekNumber}`;
+          
+          if (newWeekId) {
+            // Copy availability if enabled
+            if (copyAvailability) {
+              try {
+                await copyAvailabilityFromPreviousWeek(sourceWeekId, newWeekId);
+                // Update source for next week (chain copying)
+                sourceWeekId = newWeekId;
+              } catch (err) {
+                console.error(`Failed to copy availability for Week ${week.weekNumber}:`, err);
+              }
+            }
+            createdWeekIds.push({ weekId: newWeekId, weekLabel });
+            created++;
+          }
         } catch (err) {
           console.error(`Failed to create Week ${week.weekNumber}:`, err);
           skipped++;
@@ -1832,12 +1905,68 @@
         await new Promise(resolve => setTimeout(resolve, 200));
       }
 
-      // Refresh week list
-      await loadWeeks();
-      renderWeeksSelect();
+      // If auto-fill is enabled, generate schedules for all created weeks
+      if (autoFill && createdWeekIds.length > 0) {
+        try {
+          setStatusById("weekManagementStatus", "Generating schedules...", "info");
 
-      const summary = `✓ Created ${created} prep week${created !== 1 ? 's' : ''}${skipped > 0 ? ` (${skipped} skipped)` : ''}`;
-      setStatusById("weekManagementStatus", summary, "success");
+          const allWeeksData = [];
+          for (const weekInfo of createdWeekIds) {
+            try {
+              const schedFd = new FormData();
+              schedFd.append("week_id", weekInfo.weekId);
+              const schedPayload = await fetchJson("php/auto_generate_prep_schedule.php", { method: "POST", body: schedFd });
+              
+              console.log(`Schedule response for ${weekInfo.weekLabel}:`, schedPayload);
+              
+              if (schedPayload.success && schedPayload.data?.schedule) {
+                allWeeksData.push({
+                  weekId: weekInfo.weekId,
+                  weekLabel: weekInfo.weekLabel,
+                  schedule: schedPayload.data.schedule
+                });
+              }
+            } catch (err) {
+              console.error(`Failed to generate schedule for ${weekInfo.weekLabel}:`, err);
+            }
+          }
+
+          if (allWeeksData.length > 0) {
+            // Show multi-week preview modal
+            const accepted = await showSchedulePreviewModal(null, null, null, allWeeksData);
+            
+            if (accepted) {
+              // Apply all schedules
+              setStatusById("weekManagementStatus", "Applying schedules...", "info");
+              for (const weekData of allWeeksData) {
+                try {
+                  await applyScheduleToWeek(weekData.weekId, weekData.schedule);
+                } catch (err) {
+                  console.error(`Failed to apply schedule for ${weekData.weekLabel}:`, err);
+                }
+              }
+              
+              // Refresh to show the new schedules
+              await loadWeeks();
+              renderWeeksSelect();
+              setStatusById("weekManagementStatus", `✓ Created ${created} prep week${created !== 1 ? 's' : ''} with auto-filled schedules`, "success");
+            } else {
+              setStatusById("weekManagementStatus", `✓ Created ${created} prep week${created !== 1 ? 's' : ''} - Schedules not applied`, "success");
+            }
+          } else {
+            setStatusById("weekManagementStatus", `✓ Created ${created} prep week${created !== 1 ? 's' : ''} - No schedules generated`, "success");
+          }
+        } catch (err) {
+          console.error("Auto-fill schedule error:", err);
+          setStatusById("weekManagementStatus", `✓ Created ${created} prep week${created !== 1 ? 's' : ''} - Schedule generation failed`, "warning");
+        }
+      } else {
+        // No auto-fill, just refresh
+        await loadWeeks();
+        renderWeeksSelect();
+        const summary = `✓ Created ${created} prep week${created !== 1 ? 's' : ''}${skipped > 0 ? ` (${skipped} skipped)` : ''}`;
+        setStatusById("weekManagementStatus", summary, "success");
+      }
     }
 
     document.getElementById("stopWeekBtn")?.addEventListener("click", async () => {
@@ -2554,7 +2683,7 @@ function showPrepWeekSelectionModal() {
           </button>
 
           <!-- Multiple Weeks Option -->
-          <div style="padding:20px; background:var(--surface-2); border:2px solid var(--card-border); border-radius:14px;">
+          <div style="padding:20px; background:var(--surface-2); border:2px solid var(--card-border); border-radius:14px; margin-bottom:20px;">
             <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
               <div style="width:56px; height:56px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, rgba(var(--warning-rgb), 0.15), rgba(var(--warning-rgb), 0.08)); border-radius:12px; flex-shrink:0;">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
@@ -2580,6 +2709,28 @@ function showPrepWeekSelectionModal() {
             </div>
           </div>
 
+          <!-- Auto-Fill Schedule Option -->
+          <div style="padding:16px 20px; background:linear-gradient(135deg, rgba(var(--accent-rgb), 0.08), rgba(var(--accent-rgb), 0.02)); border:1px solid var(--card-border); border-radius:12px; margin-bottom:12px;">
+            <label style="display:flex; align-items:center; gap:12px; cursor:pointer;">
+              <input type="checkbox" id="autoFillScheduleCheckbox" style="width:20px; height:20px; cursor:pointer;" />
+              <div style="flex:1;">
+                <div style="font-size:0.95rem; font-weight:600; color:var(--text); margin-bottom:2px;">Auto-fill schedule based on availability</div>
+                <div style="font-size:0.82rem; color:var(--muted); line-height:1.4;">Automatically generate schedule using doctor availability and course hours</div>
+              </div>
+            </label>
+          </div>
+
+          <!-- Copy Availability Option -->
+          <div style="padding:16px 20px; background:linear-gradient(135deg, rgba(var(--accent-rgb), 0.08), rgba(var(--accent-rgb), 0.02)); border:1px solid var(--card-border); border-radius:12px;">
+            <label style="display:flex; align-items:center; gap:12px; cursor:pointer;">
+              <input type="checkbox" id="copyAvailabilityCheckbox" style="width:20px; height:20px; cursor:pointer;" />
+              <div style="flex:1;">
+                <div style="font-size:0.95rem; font-weight:600; color:var(--text); margin-bottom:2px;">Copy availability from previous week</div>
+                <div style="font-size:0.82rem; color:var(--muted); line-height:1.4;">Clone doctor availability and unavailability periods to new week(s)</div>
+              </div>
+            </label>
+          </div>
+
         </div>
         <div class="modal-actions" style="padding:20px 28px; background:var(--surface-1); border-top:1px solid var(--card-border);">
           <button class="btn btn-secondary" type="button" data-prep-select-close="cancel" style="width:100%;">Cancel</button>
@@ -2597,7 +2748,9 @@ function showPrepWeekSelectionModal() {
     };
 
     document.getElementById("prepWeekSingleBtn")?.addEventListener("click", () => {
-      closeModal({ mode: 'single', count: 1 });
+      const autoFill = document.getElementById("autoFillScheduleCheckbox")?.checked || false;
+      const copyAvailability = document.getElementById("copyAvailabilityCheckbox")?.checked || false;
+      closeModal({ mode: 'single', count: 1, autoFill, copyAvailability });
     }, { once: true });
 
     document.getElementById("prepWeekMultipleBtn")?.addEventListener("click", () => {
@@ -2606,7 +2759,9 @@ function showPrepWeekSelectionModal() {
         alert('Please enter a valid number of weeks (minimum 1)');
         return;
       }
-      closeModal({ mode: 'multiple', count });
+      const autoFill = document.getElementById("autoFillScheduleCheckbox")?.checked || false;
+      const copyAvailability = document.getElementById("copyAvailabilityCheckbox")?.checked || false;
+      closeModal({ mode: 'multiple', count, autoFill, copyAvailability });
     }, { once: true });
 
     modal.querySelectorAll("[data-prep-select-close]").forEach((el) => {
@@ -2789,4 +2944,493 @@ function showAutoCreatePrepWeekConfirmModal(currentWeekLabel, nextWeekLabel, nex
       }, { once: true });
     });
   });
+}
+
+
+// Schedule Preview Modal with Editable Grid (Multi-Week Support)
+function showSchedulePreviewModal(weekId, weekLabel, schedule, allWeeksData = null) {
+  return new Promise((resolve) => {
+    const escapeHtml = window.dmportal?.escapeHtml || ((s) => String(s));
+    
+    let modal = document.getElementById("schedulePreviewModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "schedulePreviewModal";
+      modal.className = "modal";
+      modal.setAttribute("aria-hidden", "true");
+      document.body.appendChild(modal);
+    }
+
+    // If allWeeksData is provided, we're in multi-week mode
+    const isMultiWeek = allWeeksData && allWeeksData.length > 0;
+    let currentWeekIndex = 0;
+
+    // Build the modal
+    function buildModalContent() {
+      const currentWeek = isMultiWeek ? allWeeksData[currentWeekIndex] : { weekId, weekLabel, schedule };
+      const currentSchedule = currentWeek.schedule;
+
+      // Group schedule by year
+      const scheduleByYear = { 1: [], 2: [], 3: [] };
+      currentSchedule.forEach(item => {
+        const year = item.year || 1;
+        if (!scheduleByYear[year]) scheduleByYear[year] = [];
+        scheduleByYear[year].push(item);
+      });
+
+      // Build grid for each year
+      const days = ['SUN', 'MON', 'TUE', 'WED', 'THU'];
+      const dayLabels = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+      const slots = [1, 2, 3, 4, 5];
+      const slotTimes = {
+        1: '8:30-10:00',
+        2: '10:10-11:30',
+        3: '11:40-13:00',
+        4: '13:10-14:40',
+        5: '14:50-16:20'
+      };
+
+      let gridsHtml = '';
+      for (let year = 1; year <= 3; year++) {
+        const yearSchedule = scheduleByYear[year];
+        
+        // Build map for quick lookup
+        const slotMap = {};
+        yearSchedule.forEach(item => {
+          const key = `${item.day}_${item.slot}`;
+          slotMap[key] = item;
+        });
+
+        gridsHtml += `
+          <div style="margin-bottom: 24px;">
+            <h4 style="margin: 0 0 12px; font-size: 1rem; font-weight: 700; color: var(--text);">Year ${year}</h4>
+            <div style="overflow-x: auto; border: 1px solid var(--card-border); border-radius: 8px;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                <thead>
+                  <tr style="background: var(--surface-2);">
+                    <th style="padding: 8px; border: 1px solid var(--card-border); font-weight: 600; text-align: center; min-width: 80px;">Slot</th>
+                    ${dayLabels.map(d => `<th style="padding: 8px; border: 1px solid var(--card-border); font-weight: 600; text-align: center;">${d}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${slots.map(slot => `
+                    <tr>
+                      <td style="padding: 8px; border: 1px solid var(--card-border); font-weight: 600; background: var(--surface-2); text-align: center;">
+                        <div>Slot ${slot}</div>
+                        <div style="font-size: 0.75rem; color: var(--muted); font-weight: 400;">${slotTimes[slot]}</div>
+                      </td>
+                      ${days.map(day => {
+                        const key = `${day}_${slot}`;
+                        const item = slotMap[key];
+                        if (item) {
+                          return `
+                            <td style="padding: 8px; border: 1px solid var(--card-border); background: rgba(var(--accent-rgb), 0.08); cursor: pointer;" 
+                                data-year="${year}" data-day="${day}" data-slot="${slot}"
+                                onclick="window.editScheduleSlot && window.editScheduleSlot(${year}, '${day}', ${slot})">
+                              <div style="font-weight: 600; margin-bottom: 2px; color: var(--text);">${escapeHtml(item.course_code)}</div>
+                              <div style="font-size: 0.75rem; color: var(--muted);">${escapeHtml(item.doctor_name)}</div>
+                            </td>
+                          `;
+                        } else {
+                          return `<td style="padding: 8px; border: 1px solid var(--card-border); background: var(--surface-1); text-align: center; color: var(--muted);">—</td>`;
+                        }
+                      }).join('')}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      // Build week list sidebar (if multi-week)
+      let weekListHtml = '';
+      if (isMultiWeek) {
+        weekListHtml = `
+          <div style="width: 220px; border-right: 1px solid var(--card-border); background: var(--surface-1); padding: 16px; overflow-y: auto;">
+            <h4 style="margin: 0 0 12px; font-size: 0.9rem; font-weight: 700; color: var(--text);">Weeks to Review (${allWeeksData.length})</h4>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              ${allWeeksData.map((w, idx) => `
+                <button type="button" 
+                        onclick="window._switchPreviewWeek && window._switchPreviewWeek(${idx})"
+                        style="padding: 12px; text-align: left; background: ${idx === currentWeekIndex ? 'var(--accent)' : 'var(--surface-2)'}; 
+                               color: ${idx === currentWeekIndex ? 'white' : 'var(--text)'}; 
+                               border: 1px solid var(--card-border); border-radius: 8px; cursor: pointer; 
+                               font-size: 0.85rem; transition: all 0.15s ease;">
+                  <div style="font-weight: 600;">${escapeHtml(w.weekLabel)}</div>
+                  <div style="font-size: 0.75rem; opacity: 0.8; margin-top: 2px;">${w.schedule.length} slots</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      modal.innerHTML = `
+        <div class="modal-backdrop" data-schedule-preview-close="cancel"></div>
+        <div class="modal-card" role="dialog" aria-modal="true" style="width: 90%; max-width: 90%; min-width: 1200px; max-height: 90vh; display: flex; flex-direction: column;">
+          <div class="modal-header">
+            <h3 style="margin: 0;">${isMultiWeek ? 'Review Auto-Generated Schedules' : `Preview Auto-Generated Schedule - ${escapeHtml(currentWeek.weekLabel)}`}</h3>
+            <button class="btn btn-small btn-secondary" type="button" data-schedule-preview-close="cancel">Close</button>
+          </div>
+          <div style="display: flex; flex: 1; overflow: hidden;">
+            ${weekListHtml}
+            <div style="flex: 1; overflow-y: auto; padding: 20px;">
+              ${!isMultiWeek ? `
+                <div style="padding: 12px 16px; background: rgba(var(--accent-rgb), 0.1); border: 1px solid var(--card-border); border-radius: 8px; margin-bottom: 16px;">
+                  <p style="margin: 0; font-size: 0.9rem; color: var(--text);">
+                    <strong>Click on any slot to edit it.</strong> You can change the course, doctor, or remove it before applying the schedule.
+                  </p>
+                </div>
+              ` : `
+                <div style="margin-bottom: 16px;">
+                  <h3 style="margin: 0 0 8px; font-size: 1.2rem; font-weight: 700; color: var(--text);">${escapeHtml(currentWeek.weekLabel)}</h3>
+                  <p style="margin: 0; font-size: 0.85rem; color: var(--muted);">Click on any slot to edit. Navigate between weeks using the sidebar.</p>
+                </div>
+              `}
+              ${gridsHtml}
+            </div>
+          </div>
+          <div class="modal-actions">
+            ${isMultiWeek ? `
+              <button class="btn btn-primary" type="button" data-schedule-preview-close="accept" style="flex: 1;">Apply All Schedules</button>
+            ` : `
+              <button class="btn btn-primary" type="button" data-schedule-preview-close="accept" style="flex: 1;">Apply Schedule</button>
+            `}
+            <button class="btn btn-secondary" type="button" data-schedule-preview-close="cancel">Cancel</button>
+          </div>
+        </div>
+      `;
+    }
+
+    buildModalContent();
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+
+    // Store schedule data for editing
+    if (isMultiWeek) {
+      window._previewAllWeeks = allWeeksData;
+      window._previewSchedule = allWeeksData[currentWeekIndex].schedule;
+      window._previewWeekId = allWeeksData[currentWeekIndex].weekId;
+    } else {
+      window._previewSchedule = schedule;
+      window._previewWeekId = weekId;
+      window._previewAllWeeks = null;
+    }
+
+    // Switch week function
+    window._switchPreviewWeek = function(index) {
+      currentWeekIndex = index;
+      window._previewSchedule = allWeeksData[currentWeekIndex].schedule;
+      window._previewWeekId = allWeeksData[currentWeekIndex].weekId;
+      buildModalContent();
+      
+      // Re-attach close handlers
+      modal.querySelectorAll("[data-schedule-preview-close]").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          const action = el.getAttribute("data-schedule-preview-close");
+          closeModal(action);
+        }, { once: true });
+      });
+    };
+
+    const closeModal = (result) => {
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+      window._previewSchedule = null;
+      window._previewWeekId = null;
+      window._previewAllWeeks = null;
+      window._switchPreviewWeek = null;
+      resolve(result === 'accept');
+    };
+
+    modal.querySelectorAll("[data-schedule-preview-close]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        const action = el.getAttribute("data-schedule-preview-close");
+        closeModal(action);
+      }, { once: true });
+    });
+  });
+}
+
+// Edit individual slot in preview
+window.editScheduleSlot = async function(year, day, slot) {
+  const schedule = window._previewSchedule;
+  if (!schedule) return;
+
+  // Find the item
+  const item = schedule.find(s => s.year === year && s.day === day && s.slot === slot);
+  
+  const result = await showEditSlotModal(year, day, slot, item);
+  
+  if (result === 'remove') {
+    // Remove from schedule
+    const index = schedule.findIndex(s => s.year === year && s.day === day && s.slot === slot);
+    if (index !== -1) {
+      schedule.splice(index, 1);
+    }
+    // Refresh preview modal
+    document.getElementById("schedulePreviewModal")?.remove();
+    await showSchedulePreviewModal(window._previewWeekId, 'Week', schedule);
+  } else if (result) {
+    // Update item
+    if (item) {
+      Object.assign(item, result);
+    } else {
+      schedule.push({ year, day, slot, ...result });
+    }
+    // Refresh preview modal
+    document.getElementById("schedulePreviewModal")?.remove();
+    await showSchedulePreviewModal(window._previewWeekId, 'Week', schedule);
+  }
+};
+
+// Modal to edit a specific slot
+function showEditSlotModal(year, day, slot, currentItem) {
+  return new Promise((resolve) => {
+    // Remove any existing modal to avoid conflicts
+    const existingModal = document.getElementById("editScheduleSlotModal");
+    if (existingModal) {
+      existingModal.remove();
+    }
+
+    const modal = document.createElement("div");
+    modal.id = "editScheduleSlotModal";
+    modal.className = "modal";
+    modal.setAttribute("aria-hidden", "true");
+    document.body.appendChild(modal);
+
+    const dayLabels = { SUN: 'Sunday', MON: 'Monday', TUE: 'Tuesday', WED: 'Wednesday', THU: 'Thursday' };
+    const slotTimes = { 1: '8:30-10:00', 2: '10:10-11:30', 3: '11:40-13:00', 4: '13:10-14:40', 5: '14:50-16:20' };
+
+    modal.innerHTML = `
+      <div class="modal-backdrop"></div>
+      <div class="modal-card" role="dialog" aria-modal="true" style="max-width: 500px;">
+        <div class="modal-header">
+          <h3>Edit Slot - Year ${year}, ${dayLabels[day]}, Slot ${slot} (${slotTimes[slot]})</h3>
+          <button class="btn btn-small btn-secondary" type="button" id="editSlotCloseBtn">Close</button>
+        </div>
+        <div class="modal-body">
+          <form id="editSlotForm">
+            <div class="field">
+              <label for="editSlotCourse">Course</label>
+              <select id="editSlotCourse">
+                <option value="">Loading courses...</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="editSlotDoctor">Doctor</label>
+              <select id="editSlotDoctor">
+                <option value="">Loading doctors...</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="editSlotYear">Year</label>
+              <select id="editSlotYear">
+                <option value="1" ${year === 1 ? 'selected' : ''}>Year 1</option>
+                <option value="2" ${year === 2 ? 'selected' : ''}>Year 2</option>
+                <option value="3" ${year === 3 ? 'selected' : ''}>Year 3</option>
+              </select>
+            </div>
+          </form>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" type="button" id="saveSlotBtn">Save</button>
+          ${currentItem ? '<button class="btn btn-danger" type="button" id="removeSlotBtn">Remove</button>' : ''}
+          <button class="btn btn-secondary" type="button" id="editSlotCancelBtn">Cancel</button>
+        </div>
+      </div>
+    `;
+
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+
+    // Load courses and doctors from API
+    const courseSelect = document.getElementById("editSlotCourse");
+    const doctorSelect = document.getElementById("editSlotDoctor");
+    
+    const fetchJson = window.dmportal?.fetchJson;
+    
+    // Fetch and populate courses
+    fetchJson("php/get_courses.php", { method: "GET" })
+      .then(payload => {
+        // Clear loading option
+        courseSelect.innerHTML = '<option value="">Select course...</option>';
+        
+        if (payload.success && payload.data) {
+          payload.data.forEach(c => {
+            const opt = document.createElement("option");
+            opt.value = c.course_id;
+            opt.textContent = `${c.subject_code} - ${c.course_name}`;
+            if (currentItem && c.course_id === currentItem.course_id) {
+              opt.selected = true;
+            }
+            courseSelect.appendChild(opt);
+          });
+        }
+      })
+      .catch(err => {
+        console.error("Failed to load courses:", err);
+        courseSelect.innerHTML = '<option value="">Error loading courses</option>';
+      });
+    
+    // Fetch and populate doctors
+    fetchJson("php/get_doctors.php", { method: "GET" })
+      .then(payload => {
+        // Clear loading option
+        doctorSelect.innerHTML = '<option value="">Select doctor...</option>';
+        
+        if (payload.success && payload.data) {
+          payload.data.forEach(d => {
+            const opt = document.createElement("option");
+            opt.value = d.doctor_id;
+            opt.textContent = d.full_name;
+            if (currentItem && d.doctor_id === currentItem.doctor_id) {
+              opt.selected = true;
+            }
+            doctorSelect.appendChild(opt);
+          });
+        }
+      })
+      .catch(err => {
+        console.error("Failed to load doctors:", err);
+        doctorSelect.innerHTML = '<option value="">Error loading doctors</option>';
+      });
+
+    const closeModal = (result) => {
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+      setTimeout(() => modal.remove(), 300); // Remove after animation
+      resolve(result);
+    };
+
+    // Attach event listeners to buttons
+    const saveBtn = document.getElementById("saveSlotBtn");
+    const removeBtn = document.getElementById("removeSlotBtn");
+    const closeBtn = document.getElementById("editSlotCloseBtn");
+    const cancelBtn = document.getElementById("editSlotCancelBtn");
+    const backdrop = modal.querySelector(".modal-backdrop");
+
+    if (saveBtn) {
+      saveBtn.addEventListener("click", () => {
+        const courseId = parseInt(courseSelect.value);
+        const doctorId = parseInt(doctorSelect.value);
+        const selectedYear = parseInt(document.getElementById("editSlotYear").value);
+
+        if (!courseId || !doctorId) {
+          alert("Please select both course and doctor");
+          return;
+        }
+
+        // Get selected option text
+        const courseText = courseSelect.options[courseSelect.selectedIndex].textContent;
+        const doctorText = doctorSelect.options[doctorSelect.selectedIndex].textContent;
+        
+        // Extract course code from "CODE - NAME" format
+        const courseCode = courseText.split(' - ')[0] || '';
+        const courseName = courseText.split(' - ')[1] || courseText;
+
+        closeModal({
+          course_id: courseId,
+          course_code: courseCode,
+          course_name: courseName,
+          doctor_id: doctorId,
+          doctor_name: doctorText,
+          year: selectedYear
+        });
+      });
+    }
+
+    if (removeBtn) {
+      removeBtn.addEventListener("click", () => {
+        if (confirm("Remove this slot from the schedule?")) {
+          closeModal('remove');
+        }
+      });
+    }
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => closeModal(null));
+    }
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener("click", () => closeModal(null));
+    }
+
+    if (backdrop) {
+      backdrop.addEventListener("click", () => closeModal(null));
+    }
+  });
+}
+
+
+
+// Apply schedule to week by saving all slots
+async function applyScheduleToWeek(weekId, schedule) {
+  const fetchJson = window.dmportal?.fetchJson;
+  if (!fetchJson) {
+    throw new Error("fetchJson is not available");
+  }
+
+  if (!schedule || schedule.length === 0) {
+    return;
+  }
+
+  let successCount = 0;
+  let errorCount = 0;
+
+  for (const item of schedule) {
+    try {
+      // Convert day from uppercase (SUN, MON) to capitalized (Sun, Mon) for database ENUM
+      const dayCapitalized = item.day.charAt(0).toUpperCase() + item.day.slice(1).toLowerCase();
+      
+      const fd = new FormData();
+      fd.append("week_id", weekId);
+      fd.append("doctor_id", item.doctor_id);
+      fd.append("day_of_week", dayCapitalized);
+      fd.append("slot_number", item.slot);
+      fd.append("course_id", item.course_id);
+      fd.append("action", "set");
+      
+      const payload = await fetchJson("php/manage_schedule.php", { method: "POST", body: fd });
+      
+      if (payload.success) {
+        successCount++;
+      } else {
+        errorCount++;
+        console.error(`Failed to save slot ${item.day} ${item.slot}:`, payload.error);
+      }
+    } catch (err) {
+      errorCount++;
+      console.error(`Error saving slot ${item.day} ${item.slot}:`, err);
+    }
+  }
+
+  console.log(`Schedule applied: ${successCount} successful, ${errorCount} failed`);
+  
+  if (errorCount > 0) {
+    throw new Error(`Some slots failed to save (${errorCount}/${schedule.length})`);
+  }
+}
+
+
+// Copy availability from one week to another
+async function copyAvailabilityFromPreviousWeek(sourceWeekId, targetWeekId) {
+  const fetchJson = window.dmportal?.fetchJson;
+  if (!fetchJson) {
+    throw new Error("fetchJson is not available");
+  }
+
+  const fd = new FormData();
+  fd.append("source_week_id", sourceWeekId);
+  fd.append("target_week_id", targetWeekId);
+  
+  const payload = await fetchJson("php/copy_week_availability.php", { method: "POST", body: fd });
+  
+  if (!payload.success) {
+    throw new Error(payload.error || "Failed to copy availability");
+  }
+  
+  return payload.data;
 }
