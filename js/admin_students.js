@@ -229,7 +229,12 @@
       }
 
       if (action === "delete") {
-        const ok = confirm("Delete this student? This cannot be undone.");
+        const ok = await window.dmportal.showDeleteConfirm({
+          title: "Delete Student",
+          message: "Delete this student?",
+          itemType: "student record",
+          confirmText: "Delete Student"
+        });
         if (!ok) return;
         try {
           setStatusById("adminStudentsStatus", "Deleting…");

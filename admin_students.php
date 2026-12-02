@@ -207,9 +207,9 @@ auth_require_roles(['admin','management']);
 
   </main>
 
-  <script src="js/core.js?v=20260228g"></script>
+  <script src="js/core.js?v=20261202a"></script>
   <script src="js/navbar.js?v=20260228g"></script>
-  <script src="js/admin_students.js?v=20260228g"></script>
+  <script src="js/admin_students.js?v=20261202a"></script>
   <script>
     window.dmportal?.initNavbar?.({});
     window.dmportal?.initAdminStudentsPage?.();

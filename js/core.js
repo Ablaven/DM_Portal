@@ -859,6 +859,151 @@
   window.dmportal.showConfirm = showConfirm;
 
   // -----------------------------
+  // DELETE CONFIRMATION MODAL (Styled)
+  // -----------------------------
+  function showDeleteConfirm(options = {}) {
+    return new Promise((resolve) => {
+      const {
+        title = "Delete Item",
+        itemName = "",
+        itemType = "item",
+        message = "",
+        warnings = [],
+        confirmText = "Delete",
+        cancelText = "Cancel"
+      } = options;
+
+      const escapeHtml = window.dmportal?.escapeHtml || ((s) => String(s));
+      let modal = document.getElementById("globalDeleteConfirmModal");
+      
+      if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "globalDeleteConfirmModal";
+        modal.className = "modal";
+        modal.setAttribute("aria-hidden", "true");
+        document.body.appendChild(modal);
+      }
+
+      // Build warnings list HTML
+      let warningsHtml = '';
+      if (warnings && warnings.length > 0) {
+        warningsHtml = `
+          <div style="padding: 16px; background: var(--surface-2); border-left: 4px solid var(--danger); border-radius: 8px; margin-bottom: 20px;">
+            <div style="font-weight: 700; color: var(--danger); margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M12 9v4m0 4h.01M12 3a9 9 0 100 18 9 9 0 000-18z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>The following will be permanently deleted:</span>
+            </div>
+            <ul style="margin: 0; padding-left: 20px; font-size: 0.9rem; line-height: 1.8; color: var(--text);">
+              ${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}
+            </ul>
+          </div>
+        `;
+      }
+
+      modal.innerHTML = `
+        <div class="modal-backdrop"></div>
+        <div class="modal-card" role="dialog" aria-modal="true" style="max-width: 600px;">
+          <div class="modal-header" style="border-bottom: 2px solid var(--danger);">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: rgba(var(--danger-rgb), 0.15); border-radius: 10px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="color: var(--danger);">
+                  <path d="M12 9v4m0 4h.01M12 3a9 9 0 100 18 9 9 0 000-18z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div>
+                <h3 style="margin: 0; color: var(--danger); font-size: 1.25rem;">${escapeHtml(title)}</h3>
+                <div style="font-size: 0.85rem; color: var(--muted); margin-top: 2px;">This action cannot be undone</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-body">
+            ${itemName ? `
+              <div style="padding: 16px 20px; background: rgba(var(--danger-rgb), 0.08); border: 2px solid rgba(var(--danger-rgb), 0.3); border-radius: 12px; margin-bottom: 20px;">
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="color: var(--danger);">
+                    <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <div style="font-size: 1.15rem; font-weight: 700; color: var(--danger);">${escapeHtml(itemName)}</div>
+                </div>
+                <div style="font-size: 0.85rem; color: var(--text); line-height: 1.5;">
+                  You are about to <strong>permanently delete</strong> this ${escapeHtml(itemType)}.
+                </div>
+              </div>
+            ` : ''}
+
+            ${message ? `
+              <div style="padding: 14px 16px; background: var(--surface-2); border-radius: 8px; margin-bottom: 16px;">
+                <div style="font-size: 0.95rem; color: var(--text); line-height: 1.6;">
+                  ${escapeHtml(message)}
+                </div>
+              </div>
+            ` : ''}
+
+            ${warningsHtml}
+
+            <div style="padding: 12px 16px; background: rgba(var(--danger-rgb), 0.06); border: 1px solid rgba(var(--danger-rgb), 0.2); border-radius: 8px; text-align: center;">
+              <div style="font-size: 0.9rem; color: var(--text); font-weight: 600;">
+                ⚠️ This action <strong>CANNOT</strong> be undone!
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-actions" style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button id="deleteConfirmCancelBtn" class="btn btn-secondary" type="button">${escapeHtml(cancelText)}</button>
+            <button id="deleteConfirmBtn" class="btn btn-danger" type="button" style="min-width: 120px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="vertical-align: middle; margin-right: 6px;">
+                <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              ${escapeHtml(confirmText)}
+            </button>
+          </div>
+        </div>
+      `;
+
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+
+      const confirmBtn = document.getElementById("deleteConfirmBtn");
+      const cancelBtn = document.getElementById("deleteConfirmCancelBtn");
+      const backdrop = modal.querySelector(".modal-backdrop");
+
+      function closeModal(confirmed) {
+        modal.classList.remove("open");
+        modal.setAttribute("aria-hidden", "true");
+        confirmBtn?.removeEventListener("click", handleConfirm);
+        cancelBtn?.removeEventListener("click", handleCancel);
+        backdrop?.removeEventListener("click", handleCancel);
+        document.removeEventListener("keydown", handleEscape);
+        resolve(confirmed);
+      }
+
+      function handleConfirm() {
+        closeModal(true);
+      }
+
+      function handleCancel() {
+        closeModal(false);
+      }
+
+      function handleEscape(e) {
+        if (e.key === "Escape") {
+          closeModal(false);
+        }
+      }
+
+      confirmBtn?.addEventListener("click", handleConfirm);
+      cancelBtn?.addEventListener("click", handleCancel);
+      backdrop?.addEventListener("click", handleCancel);
+      document.addEventListener("keydown", handleEscape);
+    });
+  }
+
+  window.dmportal.showDeleteConfirm = showDeleteConfirm;
+
+  // -----------------------------
   // RELATIVE TIMESTAMPS
   // -----------------------------
   function formatRelativeTime(date) {

@@ -441,7 +441,14 @@
   }
 
   async function handleProfessorDelete(material, container, courseId, deleteBtn) {
-    if (!confirm("Delete \"" + material.original_filename + "\"? This cannot be undone.")) return;
+    const ok = await window.dmportal.showDeleteConfirm({
+      title: "Delete File",
+      itemName: material.original_filename,
+      itemType: "file",
+      confirmText: "Delete File"
+    });
+    if (!ok) return;
+    
     deleteBtn.disabled = true;
     deleteBtn.textContent = "Deleting…";
     try {
@@ -787,8 +794,14 @@
    * Post a delete request and refresh on success.
    * Requirements 12.5, 12.6, 13.6
    */
-  function adminDeleteMaterial(materialId, onSuccess) {
-    if (!window.confirm("Delete this material? This cannot be undone.")) return;
+  async function adminDeleteMaterial(materialId, onSuccess) {
+    const ok = await window.dmportal.showDeleteConfirm({
+      title: "Delete Material",
+      message: "Delete this material?",
+      itemType: "material",
+      confirmText: "Delete Material"
+    });
+    if (!ok) return;
 
     fetchJson("php/delete_lecture_material.php", {
       method: "POST",

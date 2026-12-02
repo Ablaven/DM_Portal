@@ -827,9 +827,16 @@
       const deleteBtn = document.createElement("button");
       deleteBtn.className = "btn btn-danger btn-sm";
       deleteBtn.textContent = "Delete";
-      deleteBtn.addEventListener("click", function (e) {
+      deleteBtn.addEventListener("click", async function (e) {
         e.stopPropagation();
-        if (confirm("Delete assignment '" + assignment.title + "'? This will delete all submissions and cannot be undone.")) {
+        const ok = await window.dmportal.showDeleteConfirm({
+          title: "Delete Assignment",
+          itemName: assignment.title,
+          itemType: "assignment",
+          warnings: ["The assignment itself", "All student submissions"],
+          confirmText: "Delete Assignment"
+        });
+        if (ok) {
           deleteAssignment(assignment);
         }
       });
@@ -1252,7 +1259,13 @@
   }
 
   async function deleteStudentSubmission(submissionId, onSuccess) {
-    if (!confirm("Delete this file? This action cannot be undone.")) {
+    const ok = await window.dmportal.showDeleteConfirm({
+      title: "Delete Submission",
+      message: "Delete this file?",
+      itemType: "submission file",
+      confirmText: "Delete File"
+    });
+    if (!ok) {
       return;
     }
 
@@ -1535,7 +1548,13 @@
           deleteBtn.className = "btn btn-danger btn-sm";
           deleteBtn.textContent = "Delete";
           deleteBtn.addEventListener("click", async function () {
-            if (!confirm("Delete this submission?")) return;
+            const ok = await window.dmportal.showDeleteConfirm({
+              title: "Delete Submission",
+              message: "Delete this submission?",
+              itemType: "submission",
+              confirmText: "Delete Submission"
+            });
+            if (!ok) return;
 
             try {
               await fetchJson("php/delete_assignment_submission.php", {

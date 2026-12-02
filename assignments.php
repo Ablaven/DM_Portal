@@ -31,9 +31,9 @@ $role = (string)($u['role'] ?? '');
     <?php endif; ?>
   </main>
 
-  <script src="js/core.js?v=20260425a"></script>
+  <script src="js/core.js?v=20261202a"></script>
   <script src="js/navbar.js?v=20260425a"></script>
-  <script src="js/assignments.js?v=20261021a"></script>
+  <script src="js/assignments.js?v=20261202a"></script>
   <script>
     window.dmportal?.initNavbar?.({});
     document.addEventListener('DOMContentLoaded', function () {

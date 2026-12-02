@@ -1782,7 +1782,12 @@ function renderCourseProgressList(courses) {
           }
 
           if (action === "delete") {
-            const ok = confirm("Delete this course? This cannot be undone. (If it is scheduled, deletion will be blocked.)");
+            const ok = await window.dmportal.showDeleteConfirm({
+              title: "Delete Course",
+              message: "Delete this course? If it is scheduled, deletion will be blocked.",
+              itemType: "course",
+              confirmText: "Delete Course"
+            });
             if (!ok) return;
             setStatusById("adminCoursesStatus", "Deleting…");
             await deleteCourse(cid);

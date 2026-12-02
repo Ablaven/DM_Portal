@@ -257,7 +257,12 @@ async function initAdminUsersPage() {
     }
 
     if (action === "delete") {
-      const ok = window.confirm("Delete this user permanently? This cannot be undone.");
+      const ok = await window.dmportal.showDeleteConfirm({
+        title: "Delete User",
+        message: "Delete this user permanently?",
+        itemType: "user account",
+        confirmText: "Delete User"
+      });
       if (!ok) return;
       try {
         const fd = new FormData();

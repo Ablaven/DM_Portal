@@ -174,6 +174,20 @@ auth_require_roles(['admin','management']);
                     Auto-Create Next Prep Week
                   </button>
                 </div>
+                
+                <div style="height:1px; background:var(--card-border);"></div>
+                
+                <!-- Delete Selected Week -->
+                <div>
+                  <div class="muted" style="font-size:0.8rem; margin-bottom:8px;">Delete Week</div>
+                  <button id="deleteWeekBtn" class="btn btn-danger btn-small" type="button" style="width:100%;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="vertical-align:middle; margin-right:4px;">
+                      <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Delete Selected Week
+                  </button>
+                  <small class="hint" style="font-size:0.75rem; color:var(--danger); margin-top:4px; display:block;">⚠️ This will permanently delete the week and all its schedules!</small>
+                </div>
               </div>
               
               <div id="weekManagementStatus" class="status" role="status" aria-live="polite" style="margin-top:12px; font-size:0.85rem;"></div>
@@ -448,7 +462,7 @@ auth_require_roles(['admin','management']);
 
   <script src="js/core.js?v=20261109a"></script>
   <script src="js/navbar.js?v=20260914e"></script>
-  <script src="js/schedule_builder.js?v=20261201a"></script>
+  <script src="js/schedule_builder.js?v=20261202a"></script>
   <script>
     // FORCE remove sticky positioning immediately
     (function() {

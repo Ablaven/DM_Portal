@@ -1707,6 +1707,58 @@
       }
     });
 
+    // Delete Selected Week
+    document.getElementById("deleteWeekBtn")?.addEventListener("click", async () => {
+      if (!state.activeWeekId) {
+        setStatusById("weekManagementStatus", "Pick a week first.", "error");
+        return;
+      }
+
+      const weekLabel = getWeekLabel(state.activeWeekId);
+      const confirmed = await showDeleteWeekConfirmModal(weekLabel, state.activeWeekId);
+
+      if (!confirmed) {
+        setStatusById("weekManagementStatus", "");
+        return;
+      }
+
+      try {
+        setStatusById("weekManagementStatus", "Deleting week...");
+        const fd = new FormData();
+        fd.append("week_id", String(state.activeWeekId));
+        const payload = await fetchJson("php/delete_week.php", { method: "POST", body: fd });
+        
+        if (!payload || typeof payload.success === 'undefined') {
+          throw new Error("Invalid response from server.");
+        }
+        
+        if (!payload.success) {
+          throw new Error(payload.error || "Failed to delete week.");
+        }
+        
+        // Clear active selections
+        state.activeWeekId = null;
+        state.activeDoctorId = null;
+        
+        // Reload weeks
+        await loadWeeks();
+        renderWeeksSelect();
+        
+        // Clear schedule display
+        state.scheduleGrid = {};
+        state.cancellations = {};
+        state.slotCancellations = {};
+        state.unavailability = [];
+        state.availabilityMap = {};
+        renderScheduleGrid();
+        
+        setStatusById("weekManagementStatus", `Week deleted successfully: ${weekLabel}`, "success");
+      } catch (err) {
+        console.error("Failed to delete week:", err);
+        setStatusById("weekManagementStatus", err.message || "Failed to delete week.", "error");
+      }
+    });
+
     async function createSinglePrepWeek(activeWeek, activeStartDate, autoFill = false, copyAvailability = false) {
       // Add 7 days to get next Sunday
       const nextStartDate = new Date(activeStartDate);
@@ -2164,7 +2216,12 @@
       const id = btn.dataset.id;
       if (!id) return;
 
-      const ok = confirm("Remove this unavailability block?");
+      const ok = await window.dmportal.showDeleteConfirm({
+        title: "Remove Unavailability",
+        message: "Remove this unavailability block?",
+        itemType: "unavailability period",
+        confirmText: "Remove"
+      });
       if (!ok) return;
 
       try {
@@ -2283,6 +2340,129 @@
   window.dmportal = window.dmportal || {};
   window.dmportal.initScheduleBuilder = initDashboard;
 })();
+
+// ==========================================
+// Delete Week Confirmation Modal
+// ==========================================
+function showDeleteWeekConfirmModal(weekLabel, weekId) {
+  return new Promise((resolve) => {
+    const escapeHtml = window.dmportal?.escapeHtml || ((s) => String(s));
+    let modal = document.getElementById("deleteWeekConfirmModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "deleteWeekConfirmModal";
+      modal.className = "modal";
+      modal.setAttribute("aria-hidden", "true");
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div class="modal-backdrop"></div>
+      <div class="modal-card" role="dialog" aria-modal="true" style="max-width: 600px;">
+        <div class="modal-header" style="border-bottom: 2px solid var(--danger);">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: rgba(var(--danger-rgb), 0.15); border-radius: 10px;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="color: var(--danger);">
+                <path d="M12 9v4m0 4h.01M12 3a9 9 0 100 18 9 9 0 000-18z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div>
+              <h3 style="margin: 0; color: var(--danger); font-size: 1.25rem;">Delete Week</h3>
+              <div style="font-size: 0.85rem; color: var(--muted); margin-top: 2px;">This action cannot be undone</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-body">
+          <!-- Week Info Card -->
+          <div style="padding: 16px 20px; background: rgba(var(--danger-rgb), 0.08); border: 2px solid rgba(var(--danger-rgb), 0.3); border-radius: 12px; margin-bottom: 20px;">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="color: var(--danger);">
+                <rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/>
+                <path d="M3 10h18M9 4v4M15 4v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <div style="font-size: 1.15rem; font-weight: 700; color: var(--danger);">${escapeHtml(weekLabel)}</div>
+            </div>
+            <div style="font-size: 0.85rem; color: var(--text); line-height: 1.5;">
+              You are about to <strong>permanently delete</strong> this week and all associated data.
+            </div>
+          </div>
+
+          <!-- Warning Message -->
+          <div style="padding: 16px; background: var(--surface-2); border-left: 4px solid var(--danger); border-radius: 8px; margin-bottom: 20px;">
+            <div style="font-weight: 700; color: var(--danger); margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M12 9v4m0 4h.01M12 3a9 9 0 100 18 9 9 0 000-18z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>The following will be permanently deleted:</span>
+            </div>
+            <ul style="margin: 0; padding-left: 20px; font-size: 0.9rem; line-height: 1.8; color: var(--text);">
+              <li>The week record itself</li>
+              <li>All doctor schedules for this week</li>
+              <li>All doctor availability entries</li>
+              <li>All day cancellations</li>
+              <li>All slot cancellations</li>
+            </ul>
+          </div>
+
+          <!-- Final Warning -->
+          <div style="padding: 12px 16px; background: rgba(var(--danger-rgb), 0.06); border: 1px solid rgba(var(--danger-rgb), 0.2); border-radius: 8px; text-align: center;">
+            <div style="font-size: 0.9rem; color: var(--text); font-weight: 600;">
+              ⚠️ This action <strong>CANNOT</strong> be undone!
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions" style="display: flex; gap: 10px; justify-content: flex-end;">
+          <button id="deleteWeekCancelBtn" class="btn btn-secondary" type="button">Cancel</button>
+          <button id="deleteWeekConfirmBtn" class="btn btn-danger" type="button" style="min-width: 140px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="vertical-align: middle; margin-right: 6px;">
+              <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Delete Week
+          </button>
+        </div>
+      </div>
+    `;
+
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+
+    const confirmBtn = document.getElementById("deleteWeekConfirmBtn");
+    const cancelBtn = document.getElementById("deleteWeekCancelBtn");
+    const backdrop = modal.querySelector(".modal-backdrop");
+
+    function closeModal(confirmed) {
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+      confirmBtn?.removeEventListener("click", handleConfirm);
+      cancelBtn?.removeEventListener("click", handleCancel);
+      backdrop?.removeEventListener("click", handleCancel);
+      resolve(confirmed);
+    }
+
+    function handleConfirm() {
+      closeModal(true);
+    }
+
+    function handleCancel() {
+      closeModal(false);
+    }
+
+    confirmBtn?.addEventListener("click", handleConfirm);
+    cancelBtn?.addEventListener("click", handleCancel);
+    backdrop?.addEventListener("click", handleCancel);
+
+    // ESC key handler
+    function handleEscape(e) {
+      if (e.key === "Escape") {
+        document.removeEventListener("keydown", handleEscape);
+        closeModal(false);
+      }
+    }
+    document.addEventListener("keydown", handleEscape);
+  });
+}
 
   // ==========================================
   // Email All Teachers Modals
@@ -3343,8 +3523,14 @@ function showEditSlotModal(year, day, slot, currentItem) {
     }
 
     if (removeBtn) {
-      removeBtn.addEventListener("click", () => {
-        if (confirm("Remove this slot from the schedule?")) {
+      removeBtn.addEventListener("click", async () => {
+        const ok = await window.dmportal.showDeleteConfirm({
+          title: "Remove Slot",
+          message: "Remove this slot from the schedule?",
+          itemType: "scheduled slot",
+          confirmText: "Remove"
+        });
+        if (ok) {
           closeModal('remove');
         }
       });

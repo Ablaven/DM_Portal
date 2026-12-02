@@ -283,7 +283,12 @@
       }
 
       if (action === "delete") {
-        const ok = confirm("Delete this doctor? This cannot be undone.");
+        const ok = await window.dmportal.showDeleteConfirm({
+          title: "Delete Doctor",
+          message: "Delete this doctor?",
+          itemType: "doctor record",
+          confirmText: "Delete Doctor"
+        });
         if (!ok) return;
         try {
           setStatusById("adminDoctorsStatus", "Deleting…");
