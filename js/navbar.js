@@ -227,7 +227,6 @@
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="globalEmailTitle" style="width:min(840px,96vw);">
         <div class="modal-header">
           <h3 id="globalEmailTitle">Send Email</h3>
-          <button class="icon-btn" type="button" data-close="1" aria-label="Close">×</button>
         </div>
         <div class="modal-body">
           <div class="grid-3" style="gap:16px; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);">
@@ -348,7 +347,7 @@
       greeting +
       "\r\n\r\n\r\n\r\n" +
       "Kind regards,\r\n" +
-      "UFE Digital Marketing Portal";
+      "UFE " + (window.PLATFORM_PORTAL_NAME || "Digital Marketing") + " Portal";
 
     bodyEl.value = template;
 
@@ -616,6 +615,7 @@
       const navbar = nav.closest(".navbar");
       nav.classList.toggle("open", nextOpen);
       navbar?.classList.toggle("nav-open", nextOpen);
+      document.body.classList.toggle("mobile-nav-open", nextOpen);
       toggle.setAttribute("aria-expanded", nextOpen ? "true" : "false");
 
       if (nextOpen) {
@@ -628,8 +628,42 @@
       }
     }
 
+    nav.querySelectorAll(".nav-dropdown").forEach((dd) => {
+      if (dd.id === "doctorsNav") return;
+      const ddBtn = dd.querySelector(":scope > button");
+      if (!ddBtn || ddBtn.dataset.ddBound === "1") return;
+      ddBtn.dataset.ddBound = "1";
+      ddBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const willOpen = !dd.classList.contains("open");
+        nav.querySelectorAll(".nav-dropdown.open").forEach((other) => {
+          if (other !== dd) {
+            other.classList.remove("open");
+            other.querySelector(":scope > button")?.setAttribute("aria-expanded", "false");
+          }
+        });
+        dd.classList.toggle("open", willOpen);
+        ddBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      });
+      document.addEventListener("click", (e) => {
+        if (!dd.contains(e.target)) {
+          dd.classList.remove("open");
+          ddBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    });
+
     toggle.addEventListener("click", () => {
       setOpen(!nav.classList.contains("open"));
+    });
+
+    nav.addEventListener("click", (e) => {
+      const link = e.target.closest("a[href]");
+      if (!link) return;
+      if (nav.classList.contains("open")) {
+        setOpen(false);
+      }
     });
 
     document.addEventListener("keydown", (e) => {

@@ -1,80 +1,107 @@
 <?php
-// Database connection (PDO)
-// Update credentials to match your local environment.
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/env.php';
-require_once __DIR__ . '/_schema.php';
+if (!defined('PLATFORM_ENTRY')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 
-// Note: do NOT set Content-Type headers here.
-// Each endpoint should set its own Content-Type (JSON, Excel export, etc.).
+/**
+ * PortalPDO enforces portal_id presence on statements touching portal-scoped tables
+ * during dev/test environments when strict checking is enabled.
+ */
+class PortalPDO extends PDO
+{
+    private bool $strictPortalGuard = false;
+    private bool $guardPaused = false;
+
+    public function setStrictPortalGuard(bool $enabled): void
+    {
+        $this->strictPortalGuard = $enabled;
+    }
+
+    public function setGuardPaused(bool $paused): void
+    {
+        $this->guardPaused = $paused;
+    }
+
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        $this->assertPortalScope($query);
+        return parent::prepare($query, $options);
+    }
+
+    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
+    {
+        $this->assertPortalScope($query);
+        if ($fetchMode === null) {
+            return parent::query($query);
+        }
+        return parent::query($query, $fetchMode, ...$fetchModeArgs);
+    }
+
+    private function assertPortalScope(string $sql): void
+    {
+        if (!$this->strictPortalGuard || $this->guardPaused) {
+            return;
+        }
+        // Only enforce inside portal folders (portal_id() > 0)
+        if (!function_exists('portal_id') || portal_id() <= 0) {
+            return;
+        }
+        // Ignore information_schema / SHOW / SET / START / COMMIT / ROLLBACK
+        if (preg_match('/^\s*(SHOW|SET|START|COMMIT|ROLLBACK|DESCRIBE|EXPLAIN)\b/i', $sql)) {
+            return;
+        }
+        // Check tables referenced after FROM / JOIN / INTO / UPDATE
+        if (preg_match_all('/\b(?:FROM|JOIN|INTO|UPDATE)\s+`?([a-zA-Z0-9_]+)`?/i', $sql, $matches)) {
+            foreach ($matches[1] as $tbl) {
+                $tblLower = strtolower($tbl);
+                if (in_array($tblLower, PLATFORM_PORTAL_TABLES, true)) {
+                    if (!preg_match('/\bportal_id\b/i', $sql)) {
+                        $msg = "PortalPDO guard: SQL touching portal table '{$tblLower}' without portal_id";
+                        $env = strtolower((string)dmportal_env('PLATFORM_ENV', 'dev'));
+                        if ($env === 'dev' || $env === 'test') {
+                            throw new RuntimeException($msg . ': ' . substr(preg_replace('/\s+/', ' ', $sql), 0, 200));
+                        }
+                        error_log($msg);
+                    }
+                }
+            }
+        }
+    }
+}
 
 function get_pdo(): PDO
 {
-    $host = '127.0.0.1';
-    // IMPORTANT: Your DB dump uses `digital_marketing_portal` (all lowercase).
-    // On many MySQL/Linux setups, database names are case-sensitive.
-    // You can override via environment variable DM_PORTAL_DB.
-    $db   = dmportal_env('DM_PORTAL_DB', 'digital_marketing_portal');
-    $user = 'root';
-    $pass = '';
-    $charset = 'utf8mb4';
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
 
-    $dsn = "mysql:host={$host};dbname={$db};charset={$charset}";
+    $host = (string)dmportal_env('DB_HOST', '127.0.0.1');
+    $db = (string)dmportal_env(
+        'DB_NAME',
+        dmportal_env('DM_PORTAL_DB', dmportal_env('DMPORTAL_DB', 'digital_marketing_portal'))
+    );
+    $user = (string)dmportal_env('DB_USER', 'root');
+    $pass = (string)dmportal_env('DB_PASS', '');
 
+    $envMode = strtolower((string)dmportal_env('PLATFORM_ENV', 'dev'));
+    if ($envMode !== 'dev' && $envMode !== 'test' && $user === 'root' && $pass === '') {
+        throw new RuntimeException('Production mode requires dedicated non-empty DB_USER/DB_PASS.');
+    }
+
+    $dsn = "mysql:host={$host};dbname={$db};charset=utf8mb4";
     $options = [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES   => false,
+        PDO::ATTR_EMULATE_PREPARES => false,
     ];
 
-    $pdo = new PDO($dsn, $user, $pass, $options);
-    dmportal_ensure_schema_version($pdo);
-    
-    // Auto-create unavailability table if it doesn't exist
-    try {
-        $stmt = $pdo->query("SHOW TABLES LIKE 'unavailability'");
-        if ($stmt->rowCount() === 0) {
-            $pdo->exec("
-                CREATE TABLE `unavailability` (
-                  `unavailability_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                  `doctor_id` INT UNSIGNED NOT NULL,
-                  `start_datetime` DATETIME NOT NULL,
-                  `end_datetime` DATETIME NOT NULL,
-                  `reason` VARCHAR(255) DEFAULT NULL,
-                  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                  PRIMARY KEY (`unavailability_id`),
-                  KEY `idx_doctor_dates` (`doctor_id`, `start_datetime`, `end_datetime`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-            ");
-        }
-    } catch (Exception $e) {
-        // Silently fail - table might already exist or user lacks permissions
-        error_log("Auto-create unavailability table failed: " . $e->getMessage());
-    }
-    
-    // Auto-create attendance_qr_sessions table if it doesn't exist
-    try {
-        $stmt = $pdo->query("SHOW TABLES LIKE 'attendance_qr_sessions'");
-        if ($stmt->rowCount() === 0) {
-            $pdo->exec("
-                CREATE TABLE `attendance_qr_sessions` (
-                  `session_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                  `schedule_id` INT UNSIGNED NOT NULL,
-                  `token` VARCHAR(64) NOT NULL,
-                  `expires_at` DATETIME NOT NULL,
-                  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                  `is_closed` TINYINT(1) NOT NULL DEFAULT 0,
-                  PRIMARY KEY (`session_id`),
-                  UNIQUE KEY `idx_schedule` (`schedule_id`),
-                  KEY `idx_token_expires` (`token`, `expires_at`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-            ");
-        }
-    } catch (Exception $e) {
-        error_log("Auto-create attendance_qr_sessions table failed: " . $e->getMessage());
-    }
-    
+    $pdo = new PortalPDO($dsn, $user, $pass, $options);
+    $strictFlag = strtolower((string)dmportal_env('PORTAL_PDO_STRICT', 'false'));
+    $pdo->setStrictPortalGuard($strictFlag === 'true' || $strictFlag === '1');
     return $pdo;
 }

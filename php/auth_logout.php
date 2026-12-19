@@ -2,45 +2,24 @@
 
 declare(strict_types=1);
 
-// Track request start time for performance monitoring
-if (!defined('DMPORTAL_REQUEST_START')) {
-    define('DMPORTAL_REQUEST_START', microtime(true));
+require_once __DIR__ . '/bootstrap.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    platform_json_error(405, 'METHOD_NOT_ALLOWED', 'Method not allowed. Use POST.');
 }
 
-header('Content-Type: application/json');
-
-require_once __DIR__ . '/_auth.php';
-require_once __DIR__ . '/db_connect.php';
-require_once __DIR__ . '/_activity_log_helpers.php';
-require_once __DIR__ . '/_activity_middleware.php';
-
-auth_session_start();
-
-// Log logout before destroying session
-try {
-    $pdo = get_pdo();
-    $user = auth_current_user();
-    
-    if ($user) {
-        dmportal_log_activity($pdo, 'logout', 'auth', [
-            'targetType' => 'user',
-            'targetName' => $user['username'],
-            'targetId' => (string)$user['user_id'],
-            'details' => ['role' => $user['role']],
-            'result' => 'success',
-            'responseTimeMs' => dmportal_get_request_duration_ms(),
-            // IMPORTANT: Pass these explicitly from session before it's destroyed
-            'userId' => $user['user_id'],
-            'username' => $user['username'],
-            'role' => $user['role'],
-        ]);
+$u = auth_current_user();
+if ($u) {
+    try {
+        $pdo = get_pdo();
+        $pid = isset($_SESSION['selected_portal_id']) ? (int)$_SESSION['selected_portal_id'] : null;
+        platform_security_log($pdo, 'logout', (int)$u['user_id'], $pid, !empty($u['is_master']));
+        platform_record_activity_log($pdo, 'logout', 'auth', $pid, (int)$u['user_id'], (string)$u['username'], (string)$u['role'], 'success', ['is_master' => !empty($u['is_master'])], 'user', (string)$u['user_id'], (string)$u['username']);
+    } catch (Throwable $e) {
     }
-} catch (Throwable $e) {
-    // Don't break logout if logging fails
-    error_log('Logout logging error: ' . $e->getMessage());
 }
 
-unset($_SESSION['portal_user']);
-
+auth_destroy_session();
 echo json_encode(['success' => true]);
-

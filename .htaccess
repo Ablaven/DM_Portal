@@ -1,0 +1,14 @@
+Options -Indexes
+
+# Block direct HTTP access to dotfiles, backups, SQL, markdown, docs, and internal directories
+<FilesMatch "^(\.|_.*|.*_helpers\.php|Template\.sql|project\.md|PLATFORM_BUILD_PROMPT.*\.md|schema\.sql|add_portal\.sql|001_.*\.sql)$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "\.(sql|md|doc|docx|rar|zip|bak|log|sh|bat|json)$">
+    Require all denied
+</FilesMatch>
+
+# Block internal folders if Apache reaches them
+RewriteEngine On
+RewriteRule ^(config|database|scripts|tests|docs|storage|archive|\.git|\.kiro)(/|$) - [F,L]

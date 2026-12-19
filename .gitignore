@@ -1,0 +1,29 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+
+# Runtime storage, logs, sessions, backups, uploads
+storage/
+Assignments/*
+!Assignments/.htaccess
+!Assignments/index.php
+Lectures/*
+!Lectures/.htaccess
+!Lectures/index.php
+
+# Data dumps and docs with binary/legacy data
+*.sql
+!database/schema.sql
+!database/add_portal.sql
+!database/migrations/*.sql
+*.sql.gz
+*.doc
+*.docx
+*.rar
+*.zip
+.kiro/
+
+# Test scratch / local golden captures
+tests/golden/*.local.json
+tests/.tmp/

@@ -803,28 +803,31 @@
       const type = options.type || "warning"; // warning, danger, info
 
       const modal = document.createElement("div");
-      modal.className = "modal-overlay open";
+      modal.className = "modal open";
       modal.setAttribute("aria-hidden", "false");
       modal.style.zIndex = "10000";
 
       const typeIcons = {
-        warning: '<svg viewBox="0 0 24 24" width="48" height="48" style="color:#f59e0b;"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>',
-        danger: '<svg viewBox="0 0 24 24" width="48" height="48" style="color:#ef4444;"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
-        info: '<svg viewBox="0 0 24 24" width="48" height="48" style="color:#3b82f6;"><path fill="currentColor" d="M13 9h-2V7h2m0 10h-2v-6h2m-1-9A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2z"/></svg>'
+        warning: '<svg viewBox="0 0 24 24" width="44" height="44" style="color:#f59e0b;"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>',
+        danger: '<svg viewBox="0 0 24 24" width="44" height="44" style="color:#ef4444;"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
+        info: '<svg viewBox="0 0 24 24" width="44" height="44" style="color:#3b82f6;"><path fill="currentColor" d="M13 9h-2V7h2m0 10h-2v-6h2m-1-9A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2z"/></svg>'
       };
 
       modal.innerHTML = `
-        <div class="modal-box" style="max-width:480px;">
-          <div class="modal-body" style="padding:32px 24px;">
-            <div style="text-align:center; margin-bottom:20px;">
+        <div class="modal-backdrop" data-confirm-cancel></div>
+        <div class="modal-card" role="dialog" aria-modal="true" style="max-width:480px;">
+          <div class="modal-header">
+            <h3>${window.dmportal.escapeHtml(title)}</h3>
+          </div>
+          <div class="modal-body" style="padding:24px; text-align:center;">
+            <div style="margin-bottom:14px;">
               ${typeIcons[type] || typeIcons.warning}
             </div>
-            <h2 style="font-size:1.5rem; font-weight:700; margin:0 0 12px 0; text-align:center;">${window.dmportal.escapeHtml(title)}</h2>
-            <p style="font-size:1rem; color:var(--muted); margin:0 0 24px 0; text-align:center; line-height:1.6;">${window.dmportal.escapeHtml(message)}</p>
-            <div class="modal-actions" style="gap:12px;">
-              <button class="btn btn-secondary" data-confirm-cancel style="flex:1;">${window.dmportal.escapeHtml(cancelText)}</button>
-              <button class="btn ${type === 'danger' ? 'btn-danger' : 'btn-primary'}" data-confirm-ok style="flex:1;">${window.dmportal.escapeHtml(confirmText)}</button>
-            </div>
+            <p style="font-size:0.98rem; color:var(--muted); margin:0; line-height:1.6;">${window.dmportal.escapeHtml(message)}</p>
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn-secondary" type="button" data-confirm-cancel>${window.dmportal.escapeHtml(cancelText)}</button>
+            <button class="btn ${type === 'danger' ? 'btn-danger' : 'btn-primary'}" type="button" data-confirm-ok>${window.dmportal.escapeHtml(confirmText)}</button>
           </div>
         </div>
       `;
@@ -839,10 +842,8 @@
       };
 
       modal.querySelector("[data-confirm-ok]").addEventListener("click", () => closeModal(true));
-      modal.querySelector("[data-confirm-cancel]").addEventListener("click", () => closeModal(false));
-      modal.addEventListener("click", (e) => {
-        // Close if clicking on the overlay (not the modal box)
-        if (e.target === modal) closeModal(false);
+      modal.querySelectorAll("[data-confirm-cancel]").forEach((el) => {
+        el.addEventListener("click", () => closeModal(false));
       });
 
       // ESC key to cancel
@@ -1109,19 +1110,77 @@
   window.dmportal.unregisterShortcut = unregisterShortcut;
 
 
+  function initMobileScheduleDaySwitcher() {
+    const wraps = document.querySelectorAll('.schedule-wrap');
+    const jsDay = new Date().getDay();
+    const defaultCol = (jsDay >= 0 && jsDay <= 4) ? String(jsDay + 1) : '1';
+    const dayLabels = [
+      { val: '1', label: 'Sun' },
+      { val: '2', label: 'Mon' },
+      { val: '3', label: 'Tue' },
+      { val: '4', label: 'Wed' },
+      { val: '5', label: 'Thu' },
+      { val: 'all', label: 'Full Week' },
+    ];
+
+    wraps.forEach((wrap) => {
+      const table = wrap.querySelector(':scope > table.schedule-grid:not(.data-table):not(.eval-grades-table)');
+      if (!table) return;
+      const ths = table.querySelectorAll(':scope > thead th');
+      if (ths.length !== 6) return;
+      if (wrap.dataset.daySwitcherBound === '1') return;
+      wrap.dataset.daySwitcherBound = '1';
+
+      table.classList.add('mobile-day-table');
+      if (!table.getAttribute('data-mobile-day')) {
+        table.setAttribute('data-mobile-day', defaultCol);
+      }
+
+      const bar = document.createElement('div');
+      bar.className = 'mobile-day-switcher';
+      bar.setAttribute('role', 'tablist');
+      bar.setAttribute('aria-label', 'Select schedule day on mobile');
+
+      const syncActive = (val) => {
+        table.setAttribute('data-mobile-day', val);
+        bar.querySelectorAll('.mobile-day-pill').forEach((btn) => {
+          const active = btn.dataset.dayVal === val;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+      };
+
+      dayLabels.forEach(({ val, label }) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mobile-day-pill';
+        btn.dataset.dayVal = val;
+        btn.setAttribute('role', 'tab');
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          syncActive(val);
+        });
+        bar.appendChild(btn);
+      });
+
+      syncActive(table.getAttribute('data-mobile-day') || defaultCol);
+      wrap.parentNode?.insertBefore(bar, wrap);
+    });
+  }
+
   // -----------------------------
   // SWIPEABLE SCHEDULE GRID (MOBILE)
   // -----------------------------
   function initSwipeableSchedules() {
+    initMobileScheduleDaySwitcher();
     const scheduleWraps = document.querySelectorAll('.schedule-wrap');
     
     scheduleWraps.forEach(wrap => {
+      if (wrap.dataset.swipeBound === '1') return;
+      wrap.dataset.swipeBound = '1';
       let scrollTimeout;
       
-      // Track scroll for fade edge effects only
-      // NOTE: Removed custom touch handlers to preserve native sticky positioning
       wrap.addEventListener('scroll', () => {
-        // Check if scrolled to end (hide right fade)
         clearTimeout(scrollTimeout);
         scrollTimeout = setTimeout(() => {
           const isScrolledToEnd = wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 10;
@@ -1133,7 +1192,6 @@
         }, 100);
       }, { passive: true });
 
-      // Initial check for scroll position
       const isScrolledToEnd = wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 10;
       if (isScrolledToEnd) {
         wrap.classList.add('scrolled-to-end');
@@ -1152,4 +1210,5 @@
   window.addEventListener('dmportal:contentLoaded', initSwipeableSchedules);
 
   window.dmportal.initSwipeableSchedules = initSwipeableSchedules;
+  window.dmportal.initMobileScheduleDaySwitcher = initMobileScheduleDaySwitcher;
 

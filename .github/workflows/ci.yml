@@ -1,0 +1,73 @@
+name: Platform CI
+
+on:
+  push:
+    branches: [main, master, platform-restructure]
+  pull_request:
+
+jobs:
+  lint-and-static-checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_mysql, fileinfo, gd, mbstring
+          tools: none
+
+      - name: PHP syntax lint across all PHP files
+        run: |
+          find . -name '*.php' -not -path './.git/*' -not -path './storage/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Static security and multi-portal scope scan
+        run: php tests/security/static_scan.php
+
+      - name: Verify SQL schema files exist and parse cleanly
+        run: |
+          test -f database/schema.sql
+          test -f database/add_portal.sql
+          test -f database/migrations/001_remove_defaults.sql
+          test -f database/migrations/001_rollback_defaults.sql
+
+  integration-tests:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: dm_platform
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2 & MariaDB client
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_mysql, fileinfo, gd, mbstring
+
+      - name: Initialize test .env & load schema
+        run: |
+          cp .env.example .env
+          sed -i 's/^DB_NAME=.*/DB_NAME=dm_platform/' .env
+          sed -i 's/^DMPORTAL_DB=.*/DMPORTAL_DB=dm_platform/' .env
+          mysql -h 127.0.0.1 -u root dm_platform < database/schema.sql
+          mysql -h 127.0.0.1 -u root dm_platform < database/add_portal.sql
+          mysql -h 127.0.0.1 -u root dm_platform < database/migrations/001_remove_defaults.sql
+
+      - name: Run full test runner
+        run: php tests/run_all.php

@@ -1,0 +1,341 @@
+{
+    "php\/get_academic_years.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data",
+            "active_academic_year_id"
+        ]
+    },
+    "php\/get_activity_logs.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data",
+            "total",
+            "filterOptions"
+        ]
+    },
+    "php\/get_assignment_detail.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_assignments.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_attendance.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_attendance_courses.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data",
+            "term_id"
+        ]
+    },
+    "php\/get_attendance_grid.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_attendance_reports_summary.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_attendance_tracking_report.php": {
+        "status": 400,
+        "keys": [
+            "success",
+            "error"
+        ]
+    },
+    "php\/get_course_doctor_hours.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_course_teachers.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_courses.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_current_slot.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_current_user.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_disabled_pages.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_doctor_availability.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_doctor_courses.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_doctor_type_hours_summary.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_doctor_year_colors.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_doctors.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_evaluation_categories.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_evaluation_config.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_evaluation_courses.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data",
+            "term_id"
+        ]
+    },
+    "php\/get_evaluation_grades.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_evaluation_reports_summary.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_hours_report.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_hours_report_semester_summary.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_lecture_doctors.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_lecture_materials.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_lecture_materials_student_context.php": {
+        "status": 403,
+        "keys": [
+            "success",
+            "error"
+        ]
+    },
+    "php\/get_master_list.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_missionnaire_hours_pie.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_professor_tracking_report.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "error"
+        ]
+    },
+    "php\/get_qr_attendance_status.php": {
+        "status": 403,
+        "keys": [
+            "success",
+            "error"
+        ]
+    },
+    "php\/get_qr_token.php": {
+        "status": 403,
+        "keys": [
+            "success",
+            "error"
+        ]
+    },
+    "php\/get_reports.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_schedule.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_student_dashboard.php": {
+        "status": 403,
+        "keys": [
+            "success",
+            "error"
+        ]
+    },
+    "php\/get_student_evaluation.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_student_profile.php": {
+        "status": 403,
+        "keys": [
+            "success",
+            "error"
+        ]
+    },
+    "php\/get_student_schedule.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_student_tracking_report.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "error"
+        ]
+    },
+    "php\/get_students.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_students_by_year.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "students"
+        ]
+    },
+    "php\/get_terms.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data",
+            "academic_year_id",
+            "active_term_id",
+            "active_term"
+        ]
+    },
+    "php\/get_unavailability.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data"
+        ]
+    },
+    "php\/get_weeks.php": {
+        "status": 200,
+        "keys": [
+            "success",
+            "data",
+            "active_week_id",
+            "term_id"
+        ]
+    }
+}
