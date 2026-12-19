@@ -24,7 +24,7 @@ $dryRun = array_key_exists('dry-run', $opts);
 $keepDays = isset($opts['keep-days']) ? max(1, (int)$opts['keep-days']) : 7;
 
 $host = dmportal_env('DB_HOST', '127.0.0.1');
-$dbName = dmportal_env('DB_NAME', dmportal_env('DM_PORTAL_DB', dmportal_env('DMPORTAL_DB', 'digital_marketing_portal')));
+$dbName = dmportal_env('DB_NAME', dmportal_env('DM_PORTAL_DB', dmportal_env('DMPORTAL_DB', 'dm_platform')));
 $dbUser = dmportal_env('DB_ADMIN_USER', dmportal_env('DB_USER', 'root'));
 $dbPass = dmportal_env('DB_ADMIN_PASS', dmportal_env('DB_PASS', ''));
 

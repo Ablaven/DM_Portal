@@ -83,7 +83,7 @@ function get_pdo(): PDO
     $host = (string)dmportal_env('DB_HOST', '127.0.0.1');
     $db = (string)dmportal_env(
         'DB_NAME',
-        dmportal_env('DM_PORTAL_DB', dmportal_env('DMPORTAL_DB', 'digital_marketing_portal'))
+        dmportal_env('DM_PORTAL_DB', dmportal_env('DMPORTAL_DB', 'dm_platform'))
     );
     $user = (string)dmportal_env('DB_USER', 'root');
     $pass = (string)dmportal_env('DB_PASS', '');

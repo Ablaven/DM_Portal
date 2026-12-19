@@ -47,8 +47,9 @@ try {
     $databaseName = $databaseName !== '' ? $databaseName : 'database';
     $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM);
 
+    $safeDbFile = preg_replace('/[^A-Za-z0-9_-]+/', '_', $databaseName) ?: 'dm_platform';
     $timestamp = gmdate('Ymd_His');
-    $filename = "digital_marketing_portal_full_{$timestamp}.sql";
+    $filename = "{$safeDbFile}_full_{$timestamp}.sql";
 
     header('Content-Type: application/sql; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
